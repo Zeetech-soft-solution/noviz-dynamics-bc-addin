@@ -1,8 +1,9 @@
 # Noviz AI Agent for Business Central
 
 AL extension (AppSource add-in) that brings the Noviz AI agent into Microsoft Dynamics 365 Business Central.
-It works the same way as the ERPNext plugin: the customer buys a relay key on noviz.in, enters it in
-**Noviz AI Setup**, and the extension talks to the Noviz relay.
+Customers buy it on Microsoft AppSource (Microsoft bills monthly per user). An administrator chooses
+**Activate** in **Noviz AI Setup**: the extension registers its environment with the Noviz relay and
+stores the relay key itself. See `docs/APPSOURCE.md` for publishing.
 
 ## How it works
 
@@ -30,7 +31,7 @@ It works the same way as the ERPNext plugin: the customer buys a relay key on no
 2. Set your sandbox name in `.vscode/launch.json` (`environmentName`).
 3. `AL: Download Symbols`, then F5 (sign in with the sandbox admin account).
 4. In Business Central: **Extension Management** > Noviz AI Agent > Configure > turn on **Allow HttpClient Requests**.
-5. Open **Noviz AI Setup**, enter the relay key, **Test Connection**, then **Open Noviz AI**.
+5. Open **Noviz AI Setup**, choose **Activate**, then **Open Noviz AI**.
 
 ## Before AppSource submission (pending)
 
