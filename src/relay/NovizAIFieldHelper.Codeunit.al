@@ -20,6 +20,7 @@ codeunit 50103 "Noviz AI Field Helper"
         NoReadPermissionErr: Label 'You do not have permission to read %1.', Comment = '%1 = table caption';
         UnknownOptionErr: Label '"%1" is not a valid value for %2. Valid values: %3.', Comment = '%1 = value, %2 = field name, %3 = list of values';
         UnsupportedOperatorErr: Label 'The filter operator "%1" is not supported.', Comment = '%1 = operator';
+        RecordNameTok: Label 'name', Locked = true;
 
     procedure ResolveTable(TableName: Text): Integer
     var
@@ -53,6 +54,10 @@ codeunit 50103 "Noviz AI Field Helper"
     var
         Fld: Record Field;
     begin
+        // In the relay protocol "name" is always the record's own number
+        // (ERPNext's name), even on tables that also have a "Name" field.
+        if FieldName = RecordNameTok then
+            exit(RecordNameFieldNo(RecRef));
         Fld.SetRange(TableNo, RecRef.Number());
         Fld.SetFilter(ObsoleteState, '<>%1', Fld.ObsoleteState::Removed);
         Fld.SetRange(FieldName, CopyStr(FieldName, 1, MaxStrLen(Fld.FieldName)));
@@ -63,6 +68,15 @@ codeunit 50103 "Noviz AI Field Helper"
         if Fld.FindFirst() then
             exit(Fld."No.");
         Error(UnknownFieldErr, RecRef.Name(), FieldName);
+    end;
+
+    /// <summary>The record's own number: the last field of the primary key.</summary>
+    procedure RecordNameFieldNo(var RecRef: RecordRef): Integer
+    var
+        PKRef: KeyRef;
+    begin
+        PKRef := RecRef.KeyIndex(1);
+        exit(PKRef.FieldIndex(PKRef.FieldCount()).Number());
     end;
 
     /// <summary>Applies one [field, operator, value] filter triple.</summary>
@@ -330,8 +344,11 @@ codeunit 50103 "Noviz AI Field Helper"
     begin
         if FieldNames.Count() > 0 then begin
             foreach Tok in FieldNames do
-                if TryGetField(RecRef, Tok.AsValue().AsText(), FldRef) then
-                    AddFieldValue(Row, FldRef);
+                if Tok.AsValue().AsText() = RecordNameTok then
+                    Row.Add(RecordNameTok, Format(RecRef.Field(RecordNameFieldNo(RecRef)).Value()))
+                else
+                    if TryGetField(RecRef, Tok.AsValue().AsText(), FldRef) then
+                        AddFieldValue(Row, FldRef);
             exit(Row);
         end;
         for Idx := 1 to RecRef.FieldCount() do begin
@@ -462,6 +479,10 @@ codeunit 50103 "Noviz AI Field Helper"
     /// <summary>Removes Business Central filter-syntax characters from user text.</summary>
     local procedure SafeFilterText(Value: Text): Text
     begin
-        exit(DelChr(Value, '=', '&|()<>=*@''".'));
+        // A single dot is ordinary text (J.Smith, a@b.com); only ".." is the range operator.
+        Value := DelChr(Value, '=', '&|()<>=*@''"');
+        while StrPos(Value, '..') > 0 do
+            Value := Value.Replace('..', '.');
+        exit(Value);
     end;
 }
