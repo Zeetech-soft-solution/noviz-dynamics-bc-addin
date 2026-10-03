@@ -28,7 +28,8 @@ page 50100 "Noviz AI Setup"
                     ApplicationArea = All;
                     Caption = 'API Key';
                     ExtendedDatatype = Masked;
-                    ToolTip = 'Specifies the Noviz AI relay key you received by email after buying it on noviz.in. The key is stored securely and is not shown again.';
+                    Importance = Additional;
+                    ToolTip = 'Specifies a relay key from Noviz support. Not needed normally: Activate registers this environment and saves its key automatically. The key is stored securely and is not shown again.';
 
                     trigger OnValidate()
                     begin
@@ -53,7 +54,7 @@ page 50100 "Noviz AI Setup"
             group(Help)
             {
                 Caption = 'Before you start';
-                InstructionalText = 'Noviz AI calls the relay over the internet. An administrator must allow that once: open Extension Management, select Noviz AI Agent, choose Configure, and turn on Allow HttpClient Requests.';
+                InstructionalText = 'Noviz AI calls the relay over the internet. An administrator must allow that once: open Extension Management, select Noviz AI Agent, choose Configure, and turn on Allow HttpClient Requests. Then choose Activate on this page.';
             }
         }
     }
@@ -62,6 +63,28 @@ page 50100 "Noviz AI Setup"
     {
         area(Processing)
         {
+            action(Activate)
+            {
+                ApplicationArea = All;
+                Caption = 'Activate';
+                Image = Approve;
+                ToolTip = 'Registers this Business Central environment with Noviz AI, saves its relay key and switches Noviz AI on.';
+
+                trigger OnAction()
+                var
+                    RelayClient: Codeunit "Noviz AI Relay Client";
+                    ErrorText: Text;
+                begin
+                    if not RelayClient.Register(ErrorText) then
+                        Error(ActivationFailedErr, ErrorText);
+                    Rec.Get();
+                    Rec.Validate(Enabled, true);
+                    Rec.Modify(true);
+                    UpdateKeyStatus();
+                    CurrPage.Update(false);
+                    Message(ActivatedMsg);
+                end;
+            }
             action(TestConnection)
             {
                 ApplicationArea = All;
@@ -91,6 +114,7 @@ page 50100 "Noviz AI Setup"
         }
         area(Promoted)
         {
+            actionref(Activate_Promoted; Activate) { }
             actionref(TestConnection_Promoted; TestConnection) { }
             actionref(OpenChat_Promoted; OpenChat) { }
         }
@@ -117,4 +141,6 @@ page 50100 "Noviz AI Setup"
         KeyMissingTxt: Label 'Not set';
         ConnectionOkMsg: Label 'Connected to the Noviz AI relay.';
         ConnectionFailedMsg: Label 'Could not connect to the Noviz AI relay: %1', Comment = '%1 = error details';
+        ActivatedMsg: Label 'Noviz AI is activated for this environment. Users with a Noviz AI licence can now open Noviz AI.';
+        ActivationFailedErr: Label 'Noviz AI could not be activated: %1', Comment = '%1 = error details';
 }

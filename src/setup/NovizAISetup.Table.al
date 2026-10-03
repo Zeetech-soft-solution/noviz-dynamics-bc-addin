@@ -1,14 +1,16 @@
 namespace Zeetech.NovizAI;
 
 /// <summary>
-/// One setup record per company: where the Noviz AI relay is. The relay API
-/// key is not stored in this table; it lives in isolated storage (see
-/// SetApiKey / GetApiKey), so it never appears in exports or the table data.
+/// One setup record per environment (all companies share it, as they share
+/// one Noviz AI registration): where the relay is and whether Noviz AI is on.
+/// The relay key is not stored in this table; it lives in isolated storage
+/// (see SetApiKey / GetApiKey), so it never appears in exports or table data.
 /// </summary>
 table 50100 "Noviz AI Setup"
 {
     Caption = 'Noviz AI Setup';
     DataClassification = CustomerContent;
+    DataPerCompany = false;
 
     fields
     {

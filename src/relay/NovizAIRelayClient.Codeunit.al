@@ -1,5 +1,7 @@
 namespace Zeetech.NovizAI;
 
+using System.Azure.Identity;
+using System.Environment;
 using System.Security.AccessControl;
 
 /// <summary>
@@ -17,7 +19,8 @@ codeunit 50100 "Noviz AI Relay Client"
 {
     var
         Executor: Codeunit "Noviz AI Call Executor";
-        NotSetUpErr: Label 'Noviz AI is not set up yet. Open Noviz AI Setup, enter the relay key and switch it on.';
+        NotSetUpErr: Label 'Noviz AI is not activated yet. An administrator must open Noviz AI Setup and choose Activate.';
+        NoKeyInReplyErr: Label 'The Noviz AI relay accepted the registration but sent no key. Contact Noviz AI support.';
         NotEnabledErr: Label 'Noviz AI is switched off for this company. Turn it on in Noviz AI Setup.';
         CannotReachErr: Label 'Could not reach the Noviz AI relay. Check that Allow HttpClient Requests is turned on for Noviz AI Agent in Extension Management. Details: %1', Comment = '%1 = error details';
         RelayErr: Label 'The Noviz AI relay returned an error (%1): %2', Comment = '%1 = HTTP status code, %2 = error message';
@@ -26,6 +29,7 @@ codeunit 50100 "Noviz AI Relay Client"
         TurnPathTok: Label '/v1/agent/turn', Locked = true;
         ContinuePathTok: Label '/v1/agent/turn/continue', Locked = true;
         HealthPathTok: Label '/health', Locked = true;
+        RegisterPathTok: Label '/bc/register', Locked = true;
         MaxRoundTrips: Integer;
 
     /// <summary>
@@ -73,6 +77,39 @@ codeunit 50100 "Noviz AI Relay Client"
         exit(true);
     end;
 
+    /// <summary>
+    /// Registers this Business Central environment with the Noviz AI relay and
+    /// saves the relay key it returns. Customers buy Noviz AI on AppSource, so
+    /// there is no key to type in: this runs once, when an administrator
+    /// activates Noviz AI. An environment that already has a key keeps it.
+    /// </summary>
+    procedure Register(var ErrorText: Text): Boolean
+    var
+        Setup: Record "Noviz AI Setup";
+        AzureADTenant: Codeunit "Azure AD Tenant";
+        EnvironmentInformation: Codeunit "Environment Information";
+        Body: JsonObject;
+        Response: JsonObject;
+        ApiKey: Text;
+    begin
+        Setup.GetOrCreate();
+        if Setup.HasApiKey() then
+            exit(true);
+        Body.Add('aad_tenant_id', AzureADTenant.GetAadTenantId());
+        Body.Add('environment', EnvironmentInformation.GetEnvironmentName());
+        Body.Add('company_name', CompanyName());
+        Body.Add('admin_email', CurrentUserEmail());
+        if not Send(RegisterPathTok, Body, false, Response, ErrorText) then
+            exit(false);
+        ApiKey := Executor.GetText(Response, 'api_key');
+        if ApiKey = '' then begin
+            ErrorText := NoKeyInReplyErr;
+            exit(false);
+        end;
+        Setup.SetApiKey(ApiKey);
+        exit(true);
+    end;
+
     procedure TestConnection(var ErrorText: Text): Boolean
     var
         Setup: Record "Noviz AI Setup";
@@ -94,6 +131,11 @@ codeunit 50100 "Noviz AI Relay Client"
     end;
 
     local procedure Post(Path: Text; Body: JsonObject; var Response: JsonObject; var ErrorText: Text): Boolean
+    begin
+        exit(Send(Path, Body, true, Response, ErrorText));
+    end;
+
+    local procedure Send(Path: Text; Body: JsonObject; WithKey: Boolean; var Response: JsonObject; var ErrorText: Text): Boolean
     var
         Setup: Record "Noviz AI Setup";
         Client: HttpClient;
@@ -107,7 +149,6 @@ codeunit 50100 "Noviz AI Relay Client"
         ResponseText: Text;
     begin
         Setup.Get();
-        Setup.GetApiKey(ApiKey);
 
         Body.WriteTo(BodyText);
         Content.WriteFrom(BodyText);
@@ -119,8 +160,11 @@ codeunit 50100 "Noviz AI Relay Client"
         Request.Method('POST');
         Request.SetRequestUri(BaseUrl(Setup) + Path);
         Request.Content(Content);
-        Request.GetHeaders(RequestHeaders);
-        RequestHeaders.Add('Authorization', SecretStrSubstNo('Bearer %1', ApiKey));
+        if WithKey then begin
+            Setup.GetApiKey(ApiKey);
+            Request.GetHeaders(RequestHeaders);
+            RequestHeaders.Add('Authorization', SecretStrSubstNo('Bearer %1', ApiKey));
+        end;
 
         Client.Timeout(150000);
         if not Client.Send(Request, Resp) then begin
