@@ -1,0 +1,11 @@
+# AL build output and downloaded symbols
+.alpackages/
+.alcache/
+.snapshots/
+*.app
+rad.json
+*.g.xlf
+errorlog.json
+# Signing material never goes in git
+*.pfx
+*.p12

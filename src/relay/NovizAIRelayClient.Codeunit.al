@@ -1,0 +1,193 @@
+namespace Zeetech.NovizAI;
+
+using System.Security.AccessControl;
+
+/// <summary>
+/// Talks to the Noviz AI relay. One question is one "turn":
+///   POST /v1/agent/turn          {prompt, frappe_user, frappe_roles, previous_turn_id}
+///   while the reply is {status: "fetch", turnId, request}:
+///     run the request inside Business Central (Noviz AI Call Executor)
+///     POST /v1/agent/turn/continue {turnId, result}
+///   the final reply is {status: "final", reply, html, turnId}
+/// The relay never connects to Business Central itself: all data access
+/// happens here, as the signed-in user. (The field names frappe_user /
+/// frappe_roles are the relay's shared protocol names.)
+/// </summary>
+codeunit 50100 "Noviz AI Relay Client"
+{
+    var
+        Executor: Codeunit "Noviz AI Call Executor";
+        NotSetUpErr: Label 'Noviz AI is not set up yet. Open Noviz AI Setup, enter the relay key and switch it on.';
+        NotEnabledErr: Label 'Noviz AI is switched off for this company. Turn it on in Noviz AI Setup.';
+        CannotReachErr: Label 'Could not reach the Noviz AI relay. Check that Allow HttpClient Requests is turned on for Noviz AI Agent in Extension Management. Details: %1', Comment = '%1 = error details';
+        RelayErr: Label 'The Noviz AI relay returned an error (%1): %2', Comment = '%1 = HTTP status code, %2 = error message';
+        BadReplyErr: Label 'The Noviz AI relay sent a reply that could not be read.';
+        TooManyStepsErr: Label 'This question needed too many steps. Try asking it in a simpler or narrower way.';
+        TurnPathTok: Label '/v1/agent/turn', Locked = true;
+        ContinuePathTok: Label '/v1/agent/turn/continue', Locked = true;
+        HealthPathTok: Label '/health', Locked = true;
+        MaxRoundTrips: Integer;
+
+    /// <summary>
+    /// Asks one question. Returns false with ErrorText when the question could
+    /// not be completed; PreviousTurnId carries the conversation forward.
+    /// </summary>
+    procedure Ask(Prompt: Text; var PreviousTurnId: Text; var ReplyText: Text; var ReplyHtml: Text; var ErrorText: Text): Boolean
+    var
+        Body: JsonObject;
+        Response: JsonObject;
+        ContinueBody: JsonObject;
+        RequestTok: JsonToken;
+        Roles: JsonArray;
+        RoundTrips: Integer;
+    begin
+        MaxRoundTrips := 25;
+        if not CheckSetup(ErrorText) then
+            exit(false);
+
+        Body.Add('prompt', Prompt);
+        Body.Add('frappe_user', CurrentUserEmail());
+        Body.Add('frappe_roles', Roles);
+        if PreviousTurnId <> '' then
+            Body.Add('previous_turn_id', PreviousTurnId);
+        if not Post(TurnPathTok, Body, Response, ErrorText) then
+            exit(false);
+
+        while Executor.GetText(Response, 'status') = 'fetch' do begin
+            RoundTrips += 1;
+            if RoundTrips > MaxRoundTrips then begin
+                ErrorText := TooManyStepsErr;
+                exit(false);
+            end;
+            Response.Get('request', RequestTok);
+            Clear(ContinueBody);
+            ContinueBody.Add('turnId', Executor.GetText(Response, 'turnId'));
+            ContinueBody.Add('result', Executor.Execute(RequestTok.AsObject()));
+            if not Post(ContinuePathTok, ContinueBody, Response, ErrorText) then
+                exit(false);
+        end;
+
+        ReplyText := Executor.GetText(Response, 'reply');
+        ReplyHtml := Executor.GetText(Response, 'html');
+        PreviousTurnId := Executor.GetText(Response, 'turnId');
+        exit(true);
+    end;
+
+    procedure TestConnection(var ErrorText: Text): Boolean
+    var
+        Setup: Record "Noviz AI Setup";
+        Client: HttpClient;
+        Resp: HttpResponseMessage;
+    begin
+        if not CheckSetup(ErrorText) then
+            exit(false);
+        Setup.Get();
+        if not Client.Get(BaseUrl(Setup) + HealthPathTok, Resp) then begin
+            ErrorText := StrSubstNo(CannotReachErr, GetLastErrorText());
+            exit(false);
+        end;
+        if not Resp.IsSuccessStatusCode() then begin
+            ErrorText := StrSubstNo(RelayErr, Resp.HttpStatusCode(), Resp.ReasonPhrase());
+            exit(false);
+        end;
+        exit(true);
+    end;
+
+    local procedure Post(Path: Text; Body: JsonObject; var Response: JsonObject; var ErrorText: Text): Boolean
+    var
+        Setup: Record "Noviz AI Setup";
+        Client: HttpClient;
+        Content: HttpContent;
+        ContentHeaders: HttpHeaders;
+        RequestHeaders: HttpHeaders;
+        Request: HttpRequestMessage;
+        Resp: HttpResponseMessage;
+        ApiKey: SecretText;
+        BodyText: Text;
+        ResponseText: Text;
+    begin
+        Setup.Get();
+        Setup.GetApiKey(ApiKey);
+
+        Body.WriteTo(BodyText);
+        Content.WriteFrom(BodyText);
+        Content.GetHeaders(ContentHeaders);
+        if ContentHeaders.Contains('Content-Type') then
+            ContentHeaders.Remove('Content-Type');
+        ContentHeaders.Add('Content-Type', 'application/json');
+
+        Request.Method('POST');
+        Request.SetRequestUri(BaseUrl(Setup) + Path);
+        Request.Content(Content);
+        Request.GetHeaders(RequestHeaders);
+        RequestHeaders.Add('Authorization', SecretStrSubstNo('Bearer %1', ApiKey));
+
+        Client.Timeout(150000);
+        if not Client.Send(Request, Resp) then begin
+            ErrorText := StrSubstNo(CannotReachErr, GetLastErrorText());
+            exit(false);
+        end;
+        Resp.Content().ReadAs(ResponseText);
+        if not Resp.IsSuccessStatusCode() then begin
+            ErrorText := StrSubstNo(RelayErr, Resp.HttpStatusCode(), RelayErrorMessage(ResponseText));
+            exit(false);
+        end;
+        if not Response.ReadFrom(ResponseText) then begin
+            ErrorText := BadReplyErr;
+            exit(false);
+        end;
+        exit(true);
+    end;
+
+    local procedure CheckSetup(var ErrorText: Text): Boolean
+    var
+        Setup: Record "Noviz AI Setup";
+    begin
+        if not Setup.Get() then begin
+            ErrorText := NotSetUpErr;
+            exit(false);
+        end;
+        if not Setup.HasApiKey() then begin
+            ErrorText := NotSetUpErr;
+            exit(false);
+        end;
+        if not Setup.Enabled then begin
+            ErrorText := NotEnabledErr;
+            exit(false);
+        end;
+        exit(true);
+    end;
+
+    local procedure BaseUrl(Setup: Record "Noviz AI Setup"): Text
+    begin
+        if Setup."Relay Base URL" = '' then
+            exit(Setup.DefaultRelayUrl());
+        exit(Setup."Relay Base URL".TrimEnd('/'));
+    end;
+
+    local procedure RelayErrorMessage(ResponseText: Text): Text
+    var
+        Obj: JsonObject;
+        Message: Text;
+    begin
+        if Obj.ReadFrom(ResponseText) then begin
+            Message := Executor.GetText(Obj, 'error');
+            if Message <> '' then
+                exit(Message);
+        end;
+        exit(CopyStr(ResponseText, 1, 250));
+    end;
+
+    local procedure CurrentUserEmail(): Text
+    var
+        User: Record User;
+    begin
+        if User.Get(UserSecurityId()) then begin
+            if User."Authentication Email" <> '' then
+                exit(User."Authentication Email");
+            if User."Contact Email" <> '' then
+                exit(User."Contact Email");
+        end;
+        exit(UserId());
+    end;
+}
