@@ -61,6 +61,7 @@ codeunit 50101 "Noviz AI Call Executor"
     [TryFunction]
     local procedure TryGetList(Spec: JsonObject; var Rows: JsonArray)
     var
+        FirstRecord: RecordId;
         RecRef: RecordRef;
         FieldNames: JsonArray;
         Limit: Integer;
@@ -83,7 +84,12 @@ codeunit 50101 "Noviz AI Call Executor"
         repeat
             Rows.Add(Helper.RecordToJson(RecRef, FieldNames));
             Taken += 1;
+            // "The latest quote" is a one-row list: that record is what the answer is about.
+            if Taken = 1 then
+                FirstRecord := RecRef.RecordId();
         until (Taken >= Limit) or (RecRef.Next() = 0);
+        if Taken = 1 then
+            RememberDocument(FirstRecord);
     end;
 
     [TryFunction]
@@ -100,7 +106,7 @@ codeunit 50101 "Noviz AI Call Executor"
     end;
 
     /// <summary>
-    /// The record of the last get_doc, create_doc or update_doc in this question:
+    /// The record of the last get_doc, create_doc, update_doc or one-row get_list in this question:
     /// what a single-record answer is about, for its Download PDF and Open buttons.
     /// </summary>
     procedure GetLastDocument(var RecId: RecordId): Boolean
