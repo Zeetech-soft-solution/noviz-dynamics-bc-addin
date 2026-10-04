@@ -5,7 +5,8 @@ namespace Zeetech.NovizAI;
 /// Codeunit.Run so the write is its own transaction: on any error (missing
 /// field, failed validation, no permission) nothing is saved and the caller
 /// gets the error text. Every field is set with Validate and the record is
-/// inserted / modified with its triggers, exactly like a user doing it.
+/// inserted / modified with its triggers, exactly like a user doing it. A
+/// quote's or order's lines are inserted after the header (Noviz AI Document Lines).
 /// </summary>
 codeunit 50102 "Noviz AI Write Runner"
 {
@@ -14,10 +15,12 @@ codeunit 50102 "Noviz AI Write Runner"
     var
         Helper: Codeunit "Noviz AI Field Helper";
         Executor: Codeunit "Noviz AI Call Executor";
+        DocumentLines: Codeunit "Noviz AI Document Lines";
         Spec: JsonObject;
         Result: JsonObject;
         NoInsertPermissionErr: Label 'You do not have permission to create %1.', Comment = '%1 = table caption';
         NoModifyPermissionErr: Label 'You do not have permission to change %1.', Comment = '%1 = table caption';
+        LinesOnUpdateErr: Label 'Changing the lines of an existing %1 is not supported yet. Open it in Business Central to change its lines.', Comment = '%1 = table caption';
 
     trigger OnRun()
     begin
@@ -64,27 +67,34 @@ codeunit 50102 "Noviz AI Write Runner"
         PKRef := RecRef.KeyIndex(1);
         for Idx := 1 to PKRef.FieldCount() do
             PKFieldNos.Add(PKRef.FieldIndex(Idx).Number());
+        // Arrays (a document's lines) are not header fields; they are inserted after the header.
         foreach FieldName in Values.Keys() do begin
-            FieldNo := Helper.ResolveField(RecRef, FieldName);
-            if PKFieldNos.Contains(FieldNo) then begin
-                Values.Get(FieldName, ValueTok);
-                FldRef := RecRef.Field(FieldNo);
-                Helper.ValidateFromJson(FldRef, ValueTok);
+            Values.Get(FieldName, ValueTok);
+            if IsFieldValue(ValueTok) then begin
+                FieldNo := Helper.ResolveField(RecRef, FieldName);
+                if PKFieldNos.Contains(FieldNo) then begin
+                    FldRef := RecRef.Field(FieldNo);
+                    Helper.ValidateFromJson(FldRef, ValueTok);
+                end;
             end;
         end;
         RecRef.Insert(true);
 
         foreach FieldName in Values.Keys() do begin
-            FieldNo := Helper.ResolveField(RecRef, FieldName);
             Values.Get(FieldName, ValueTok);
-            if (not PKFieldNos.Contains(FieldNo)) and (not ValueTok.IsArray()) and (not ValueTok.IsObject()) then begin
-                FldRef := RecRef.Field(FieldNo);
-                Helper.ValidateFromJson(FldRef, ValueTok);
+            if IsFieldValue(ValueTok) then begin
+                FieldNo := Helper.ResolveField(RecRef, FieldName);
+                if not PKFieldNos.Contains(FieldNo) then begin
+                    FldRef := RecRef.Field(FieldNo);
+                    Helper.ValidateFromJson(FldRef, ValueTok);
+                end;
             end;
         end;
         RecRef.Modify(true);
+        DocumentLines.InsertLines(RecRef, Values);
 
         Result := Helper.RecordToJson(RecRef, ResultFields(RecRef, Values, FieldNames));
+        DocumentLines.AddLinesToJson(RecRef, Result);
     end;
 
     local procedure UpdateRecord()
@@ -101,6 +111,8 @@ codeunit 50102 "Noviz AI Write Runner"
             Error(NoModifyPermissionErr, RecRef.Caption());
         Executor.FindByName(RecRef, Spec);
         Values := GetValues();
+        if DocumentLines.HasLines(RecRef, Values) then
+            Error(LinesOnUpdateErr, RecRef.Caption());
         foreach FieldName in Values.Keys() do begin
             Values.Get(FieldName, ValueTok);
             if (not ValueTok.IsArray()) and (not ValueTok.IsObject()) then begin
@@ -133,6 +145,11 @@ codeunit 50102 "Noviz AI Write Runner"
                     Helper.ValidateFromJson(FldRef, ValueTok);
                 end;
             end;
+    end;
+
+    local procedure IsFieldValue(ValueTok: JsonToken): Boolean
+    begin
+        exit(not (ValueTok.IsArray() or ValueTok.IsObject()));
     end;
 
     local procedure GetValues(): JsonObject

@@ -11,6 +11,8 @@ using System.Security.AccessControl;
 ///     run the request inside Business Central (Noviz AI Call Executor)
 ///     POST /v1/agent/turn/continue {turnId, result}
 ///   the final reply is {status: "final", reply, html, turnId}
+/// A "Show more" button runs POST /v1/agent/turn/next-page {tool, args} with
+/// the same fetch loop, without asking the AI again.
 /// The relay never connects to Business Central itself: all data access
 /// happens here, as the signed-in user. (The field names frappe_user /
 /// frappe_roles are the relay's shared protocol names.)
@@ -28,6 +30,7 @@ codeunit 50100 "Noviz AI Relay Client"
         TooManyStepsErr: Label 'This question needed too many steps. Try asking it in a simpler or narrower way.';
         TurnPathTok: Label '/v1/agent/turn', Locked = true;
         ContinuePathTok: Label '/v1/agent/turn/continue', Locked = true;
+        NextPagePathTok: Label '/v1/agent/turn/next-page', Locked = true;
         HealthPathTok: Label '/health', Locked = true;
         RegisterPathTok: Label '/bc/register', Locked = true;
         MaxRoundTrips: Integer;
@@ -40,12 +43,8 @@ codeunit 50100 "Noviz AI Relay Client"
     var
         Body: JsonObject;
         Response: JsonObject;
-        ContinueBody: JsonObject;
-        RequestTok: JsonToken;
         Roles: JsonArray;
-        RoundTrips: Integer;
     begin
-        MaxRoundTrips := 25;
         if not CheckSetup(ErrorText) then
             exit(false);
 
@@ -56,7 +55,50 @@ codeunit 50100 "Noviz AI Relay Client"
             Body.Add('previous_turn_id', PreviousTurnId);
         if not Post(TurnPathTok, Body, Response, ErrorText) then
             exit(false);
+        exit(RunTurn(Response, PreviousTurnId, ReplyText, ReplyHtml, ErrorText));
+    end;
 
+    /// <summary>
+    /// Runs a "Show more" button from a previous answer. The button carries the
+    /// exact next call (tool and arguments), so the relay fetches the next page
+    /// without asking the AI again: POST /v1/agent/turn/next-page.
+    /// </summary>
+    procedure NextPage(QueryJson: Text; var PreviousTurnId: Text; var ReplyText: Text; var ReplyHtml: Text; var ErrorText: Text): Boolean
+    var
+        Query: JsonObject;
+        Body: JsonObject;
+        Response: JsonObject;
+        ArgsTok: JsonToken;
+        Roles: JsonArray;
+        EmptyArgs: JsonObject;
+    begin
+        if not CheckSetup(ErrorText) then
+            exit(false);
+        if not Query.ReadFrom(QueryJson) then begin
+            ErrorText := BadReplyErr;
+            exit(false);
+        end;
+        Body.Add('tool', Executor.GetText(Query, 'tool'));
+        if Query.Get('args', ArgsTok) then
+            Body.Add('args', ArgsTok)
+        else
+            Body.Add('args', EmptyArgs);
+        Body.Add('frappe_user', CurrentUserEmail());
+        Body.Add('frappe_roles', Roles);
+        if not Post(NextPagePathTok, Body, Response, ErrorText) then
+            exit(false);
+        exit(RunTurn(Response, PreviousTurnId, ReplyText, ReplyHtml, ErrorText));
+    end;
+
+    /// <summary>Answers the relay's data requests until it sends the final reply.</summary>
+    local procedure RunTurn(var Response: JsonObject; var PreviousTurnId: Text; var ReplyText: Text; var ReplyHtml: Text; var ErrorText: Text): Boolean
+    var
+        ContinueBody: JsonObject;
+        RequestTok: JsonToken;
+        RoundTrips: Integer;
+        TurnId: Text;
+    begin
+        MaxRoundTrips := 25;
         while Executor.GetText(Response, 'status') = 'fetch' do begin
             RoundTrips += 1;
             if RoundTrips > MaxRoundTrips then begin
@@ -73,7 +115,10 @@ codeunit 50100 "Noviz AI Relay Client"
 
         ReplyText := Executor.GetText(Response, 'reply');
         ReplyHtml := Executor.GetText(Response, 'html');
-        PreviousTurnId := Executor.GetText(Response, 'turnId');
+        // A "Show more" page may come back without a turn id; the conversation then continues from the last one.
+        TurnId := Executor.GetText(Response, 'turnId');
+        if TurnId <> '' then
+            PreviousTurnId := TurnId;
         exit(true);
     end;
 

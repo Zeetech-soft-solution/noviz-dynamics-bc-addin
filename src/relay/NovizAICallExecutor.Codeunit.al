@@ -4,7 +4,7 @@ namespace Zeetech.NovizAI;
 /// Runs one call spec from the relay inside Business Central and returns the
 /// result as JSON, the same contract as the Noviz AI ERPNext plugin:
 ///   get_list   {doctype, fields, filters, order_by, limit, start}  -> array of rows
-///   get_doc    {doctype, name, fields, filters}                    -> one row
+///   get_doc    {doctype, name, fields, filters}                    -> one row (with its lines, for a quote or order)
 ///   create_doc {doctype, values, filters}                          -> the created row
 ///   update_doc {doctype, name, values, filters}                    -> the updated row
 /// "doctype" is a Business Central table name, field names are Business
@@ -17,6 +17,7 @@ codeunit 50101 "Noviz AI Call Executor"
 
     var
         Helper: Codeunit "Noviz AI Field Helper";
+        DocumentLines: Codeunit "Noviz AI Document Lines";
         UnsupportedKindErr: Label '"%1" is not available in Business Central.', Comment = '%1 = call kind';
         NotFoundErr: Label '%1 "%2" was not found.', Comment = '%1 = table caption, %2 = record id';
         MaxRowsTok: Label '500', Locked = true;
@@ -90,6 +91,8 @@ codeunit 50101 "Noviz AI Call Executor"
         Helper.OpenForRead(RecRef, GetText(Spec, 'doctype'));
         FindByName(RecRef, Spec);
         Row := Helper.RecordToJson(RecRef, GetArray(Spec, 'fields'));
+        // A quote's or order's lines come with it (the relay's "items").
+        DocumentLines.AddLinesToJson(RecRef, Row);
     end;
 
     /// <summary>

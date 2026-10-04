@@ -22,12 +22,17 @@ page 50101 "Noviz AI Chat"
 
                 trigger ControlReady()
                 begin
-                    CurrPage.Chat.ShowWelcome(WelcomeTitleTxt, WelcomeSubtitleTxt);
+                    CurrPage.Chat.ShowWelcome(WelcomeTxt);
                 end;
 
                 trigger SendPrompt(Prompt: Text)
                 begin
                     HandlePrompt(Prompt);
+                end;
+
+                trigger NextPage(Query: Text)
+                begin
+                    HandleNextPage(Query);
                 end;
 
                 trigger NewConversation()
@@ -69,8 +74,21 @@ page 50101 "Noviz AI Chat"
         CurrPage.Chat.SetBusy(false);
     end;
 
+    local procedure HandleNextPage(Query: Text)
+    var
+        RelayClient: Codeunit "Noviz AI Relay Client";
+        ReplyText: Text;
+        ReplyHtml: Text;
+        ErrorText: Text;
+    begin
+        if RelayClient.NextPage(Query, PreviousTurnId, ReplyText, ReplyHtml, ErrorText) then
+            CurrPage.Chat.AddAgentMessage(ReplyText, ReplyHtml)
+        else
+            CurrPage.Chat.AddErrorMessage(ErrorText);
+        CurrPage.Chat.SetBusy(false);
+    end;
+
     var
         PreviousTurnId: Text;
-        WelcomeTitleTxt: Label 'Noviz AI';
-        WelcomeSubtitleTxt: Label 'Ask about your Business Central data, for example: customers with overdue balances, the latest sales orders, or items low on stock.';
+        WelcomeTxt: Label 'Hi! Ask me anything about your Business Central data: sales quotes, sales orders, customers, items or overdue balances.';
 }

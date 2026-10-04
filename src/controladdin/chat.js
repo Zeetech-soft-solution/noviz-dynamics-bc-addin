@@ -1,13 +1,31 @@
 /* Noviz AI chat UI for Business Central (plain JavaScript, no libraries).
+ * Same behaviour and look as the Noviz AI ERPNext plugin chat.
  *
  * Business Central calls the global functions below (ShowWelcome,
  * AddAgentMessage, AddErrorMessage, SetBusy); the UI calls back into AL with
- * Microsoft.Dynamics.NAV.InvokeExtensibilityMethod("SendPrompt" | "NewConversation").
- * The user's own message and the "working" indicator are shown immediately in
- * the browser, because AL's replies only arrive once the whole question is done.
+ * Microsoft.Dynamics.NAV.InvokeExtensibilityMethod:
+ *   SendPrompt(text)   a question, or a suggested next step that needs the AI
+ *   NextPage(query)    a "Show more" button that already carries the exact next call
+ *   NewConversation()  start over
+ * The question and the "thinking" indicator are shown at once in the browser,
+ * because AL only answers once the whole question is done.
  */
 var NovizChat = (function () {
-  var root, list, input, sendBtn, busy = false;
+  var list, input, sendBtn, newBtn, busy = false, stopThinking = null;
+
+  var THINKING_STAGES = [
+    "Thinking…",
+    "Fetching your Business Central data…",
+    "Reasoning over the results…",
+    "Checking the numbers…",
+    "Putting your answer together…"
+  ];
+
+  var LOGO_SVG =
+    '<svg class="nz-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/>' +
+    '<path d="M19 15l.8 1.9 1.9.8-1.9.8L19 20.4l-.8-1.9-1.9-.8 1.9-.8z"/></svg>';
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -33,7 +51,7 @@ var NovizChat = (function () {
         out.push("<li>" + inline(m[1]) + "</li>");
       } else {
         if (inList) { out.push("</ul>"); inList = false; }
-        out.push(line.trim() === "" ? "<br>" : "<p>" + inline(line) + "</p>");
+        if (line.trim() !== "") out.push("<p>" + inline(line) + "</p>");
       }
     });
     if (inList) out.push("</ul>");
@@ -69,18 +87,37 @@ var NovizChat = (function () {
     return b;
   }
 
+  // The answer bubble starts as a staged "thinking" indicator; the stages are
+  // the phases a question really passes through, shown on a timer.
+  function startThinking() {
+    var bubble = addBubble("nz-agent nz-pending", "");
+    var wrap = el("span", "nz-thinking");
+    wrap.appendChild(el("span", "nz-thinking-dot"));
+    var label = el("span", "nz-thinking-label", THINKING_STAGES[0]);
+    wrap.appendChild(label);
+    bubble.appendChild(wrap);
+    var i = 0;
+    var timer = setInterval(function () {
+      i = (i + 1) % THINKING_STAGES.length;
+      label.style.opacity = 0;
+      setTimeout(function () { label.textContent = THINKING_STAGES[i]; label.style.opacity = 1; }, 200);
+    }, 2600);
+    return function () { clearInterval(timer); };
+  }
+
+  function pendingBubble() { return list.querySelector(".nz-pending"); }
+
   function setBusy(on) {
     busy = !!on;
     sendBtn.disabled = busy;
+    newBtn.disabled = busy;
     input.disabled = busy;
-    var t = list.querySelector(".nz-typing");
-    if (busy && !t) {
-      t = el("div", "nz-msg nz-agent nz-typing");
-      t.innerHTML = "<span></span><span></span><span></span>";
-      list.appendChild(t);
-      scrollDown();
-    } else if (!busy && t) {
-      t.remove();
+    if (busy && !stopThinking) {
+      stopThinking = startThinking();
+    } else if (!busy) {
+      if (stopThinking) { stopThinking(); stopThinking = null; }
+      var p = pendingBubble();
+      if (p) p.remove();
       input.focus();
     }
   }
@@ -88,33 +125,59 @@ var NovizChat = (function () {
   function send(text, showAsUser) {
     text = (text || "").trim();
     if (!text || busy) return;
-    if (showAsUser !== false) addBubble("nz-user", escapeHtml(text).replace(/\n/g, "<br>"));
+    if (showAsUser !== false) addBubble("nz-user", escapeHtml(text));
     input.value = "";
     setBusy(true);
     Microsoft.Dynamics.NAV.InvokeExtensibilityMethod("SendPrompt", [text]);
   }
 
-  // Suggested next steps in the relay's HTML are buttons with data-action:
-  // clicking one asks that as the next question.
+  // A "Show more" button carries the exact next call ({tool, args}), so it
+  // goes straight to the relay's next page without asking the AI again.
+  function nextPage(btn) {
+    if (busy) return;
+    var query = btn.getAttribute("data-query");
+    try { JSON.parse(query); } catch (e) { return send(btn.getAttribute("data-action"), true); }
+    setBusy(true);
+    Microsoft.Dynamics.NAV.InvokeExtensibilityMethod("NextPage", [query]);
+  }
+
+  // Export PDF prints just this answer (the browser's own save as PDF).
+  function printOnly(msg) {
+    msg.classList.add("nz-print-this");
+    var cleanup = function () {
+      msg.classList.remove("nz-print-this");
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+  }
+
   function onListClick(e) {
-    var btn = e.target.closest ? e.target.closest("button[data-action]") : null;
-    if (!btn) return;
-    e.preventDefault();
-    send(btn.getAttribute("data-action"), btn.getAttribute("data-hidden") !== "1");
+    var t = e.target;
+    var nextBtn = t.closest(".erp-agent-next-page[data-query]");
+    if (nextBtn) { e.preventDefault(); return nextPage(nextBtn); }
+    var actionBtn = t.closest("button[data-action]");
+    if (actionBtn) { e.preventDefault(); return send(actionBtn.getAttribute("data-action"), actionBtn.getAttribute("data-hidden") !== "1"); }
+    var printBtn = t.closest(".nz-print-export");
+    if (printBtn) { e.preventDefault(); return printOnly(printBtn.closest(".nz-msg")); }
   }
 
   function init(container) {
-    root = el("div", "nz-root");
+    var root = el("div", "nz-root");
+
     var header = el("div", "nz-header");
-    var title = el("div", "nz-title", "Noviz AI");
-    var newBtn = el("button", "nz-new", "New conversation");
+    header.insertAdjacentHTML("beforeend", LOGO_SVG);
+    var text = el("div", "nz-header-text");
+    text.appendChild(el("div", "nz-title", "Noviz AI"));
+    text.appendChild(el("div", "nz-subtitle", "AI agent for your Business Central data"));
+    header.appendChild(text);
+    newBtn = el("button", "nz-new", "New conversation");
     newBtn.type = "button";
     newBtn.onclick = function () {
       if (busy) return;
       list.innerHTML = "";
       Microsoft.Dynamics.NAV.InvokeExtensibilityMethod("NewConversation", []);
     };
-    header.appendChild(title);
     header.appendChild(newBtn);
 
     list = el("div", "nz-list");
@@ -123,7 +186,7 @@ var NovizChat = (function () {
     var composer = el("div", "nz-composer");
     input = el("textarea", "nz-input");
     input.rows = 2;
-    input.placeholder = "Ask about your Business Central data...";
+    input.placeholder = "Ask about your Business Central data…";
     input.addEventListener("keydown", function (e) {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input.value); }
     });
@@ -141,14 +204,19 @@ var NovizChat = (function () {
 
   return {
     init: init,
-    showWelcome: function (titleText, subtitle) {
-      addBubble("nz-agent nz-welcome", "<strong>" + escapeHtml(titleText) + "</strong><p>" + escapeHtml(subtitle) + "</p>");
+    showWelcome: function (message) {
+      addBubble("nz-agent", renderMarkdown(message));
     },
     addAgentMessage: function (reply, html) {
       setBusy(false);
-      var body = renderMarkdown(reply);
-      if (html) body += '<div class="nz-html">' + sanitize(html) + "</div>";
-      addBubble("nz-agent", body);
+      var b = addBubble("nz-agent", renderMarkdown(reply));
+      if (html) {
+        b.insertAdjacentHTML("beforeend", sanitize(html));
+        var exp = el("button", "nz-export nz-print-export", "Export PDF");
+        exp.type = "button";
+        b.appendChild(exp);
+      }
+      scrollDown();
     },
     addErrorMessage: function (message) {
       setBusy(false);
@@ -159,7 +227,7 @@ var NovizChat = (function () {
 })();
 
 // Entry points Business Central calls (names match the controladdin procedures).
-function ShowWelcome(title, subtitle) { NovizChat.showWelcome(title, subtitle); }
+function ShowWelcome(message) { NovizChat.showWelcome(message); }
 function AddAgentMessage(reply, html) { NovizChat.addAgentMessage(reply, html); }
 function AddErrorMessage(message) { NovizChat.addErrorMessage(message); }
 function SetBusy(busy) { NovizChat.setBusy(busy); }
