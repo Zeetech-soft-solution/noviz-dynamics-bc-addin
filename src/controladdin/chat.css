@@ -36,6 +36,39 @@ html, body, #controlAddIn { height: 100%; margin: 0; }
   border-radius: 14px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer;
 }
 .nz-html a[download] { display: none; } /* ERPNext-only download links are not used in Business Central */
+
+/* The relay's rendered results (same classes as the Noviz AI ERPNext plugin and Pro). */
+.nz-html .erp-agent-table-scroll { overflow-x: auto; border: 1px solid #e1e1e1; border-radius: 8px; }
+.nz-html table.erp-agent-table th, .nz-html table.erp-agent-table td { border: none; border-top: 1px solid #e1e1e1; padding: 6px 10px; }
+.nz-html table.erp-agent-table thead th { border-top: none; }
+.nz-html tr.erp-agent-row-highlight td { background: #e0f2f1; }
+.nz-html .erp-agent-empty { color: #605e5c; font-style: italic; padding: 8px 0; }
+.nz-html .erp-agent-card { border: 1px solid #e1e1e1; border-radius: 8px; overflow: hidden; background: #fff; }
+.nz-html .erp-agent-card + .erp-agent-card { margin-top: 10px; }
+.nz-html .erp-agent-card-row { display: flex; gap: 16px; padding: 7px 12px; border-top: 1px solid #e1e1e1; }
+.nz-html .erp-agent-card-row:first-child { border-top: none; }
+.nz-html .erp-agent-card-label {
+  flex: 0 0 150px; color: #605e5c; font-weight: 600; font-size: 11.5px;
+  letter-spacing: 0.02em; text-transform: uppercase; padding-top: 1px;
+}
+.nz-html .erp-agent-card-value { flex: 1; font-size: 13px; overflow-wrap: anywhere; }
+.nz-html .erp-agent-chart {
+  border: 1px solid #e1e1e1; border-radius: 8px; padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.nz-html .erp-agent-chart-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+.nz-html .erp-agent-chart-label {
+  flex: 0 0 130px; color: #605e5c; font-weight: 600; font-size: 11.5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.nz-html .erp-agent-chart-track { flex: 1; min-width: 40px; height: 14px; border-radius: 4px; background: #f3f2f1; overflow: hidden; }
+.nz-html .erp-agent-chart-bar { height: 100%; min-width: 4px; border-radius: 4px; background: #00796b; }
+.nz-html .erp-agent-chart-value { flex: 0 0 28px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nz-html .erp-agent-next-steps { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+.nz-html button.erp-agent-row-id-link {
+  margin: 0; padding: 0; border: none; border-radius: 0; background: none; color: #00796b;
+  font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer;
+}
 .nz-composer { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #e1e1e1; }
 .nz-input {
   flex: 1; resize: none; border: 1px solid #c8c6c4; border-radius: 4px; padding: 6px 8px; font: inherit;

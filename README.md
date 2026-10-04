@@ -22,6 +22,7 @@ stores the relay key itself. See `docs/APPSOURCE.md` for publishing.
 | `src/setup` | Setup table and page (relay URL, API key in IsolatedStorage, on/off) |
 | `src/relay` | Relay client, call executor, write runner, field helper |
 | `src/chat`, `src/controladdin` | Chat page and its JavaScript/CSS UI |
+| `src/rolecenters` | "Noviz AI" in the home page menu of the standard Role Centers |
 | `src/permissions` | `Noviz AI - User` and `Noviz AI - Admin` permission sets |
 | `src/install` | Install codeunit |
 
