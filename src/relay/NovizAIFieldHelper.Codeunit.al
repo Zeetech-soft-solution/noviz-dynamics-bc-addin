@@ -21,6 +21,9 @@ codeunit 50103 "Noviz AI Field Helper"
         UnknownOptionErr: Label '"%1" is not a valid value for %2. Valid values: %3.', Comment = '%1 = value, %2 = field name, %3 = list of values';
         UnsupportedOperatorErr: Label 'The filter operator "%1" is not supported.', Comment = '%1 = operator';
         RecordNameTok: Label 'name', Locked = true;
+        SortViewTok: Label 'SORTING("%1") ORDER(%2)', Locked = true, Comment = '%1 = field name, %2 = Ascending or Descending';
+        AscendingTok: Label 'Ascending', Locked = true;
+        DescendingTok: Label 'Descending', Locked = true;
 
     procedure ResolveTable(TableName: Text): Integer
     var
@@ -240,9 +243,10 @@ codeunit 50103 "Noviz AI Field Helper"
         end;
     end;
 
-    /// <summary>Sorts by the given field when a key starts with it; otherwise keeps the default order.</summary>
+    /// <summary>Sorts by the given field: by a key that starts with it, otherwise by the field itself. Call before setting filters.</summary>
     procedure ApplySort(var RecRef: RecordRef; OrderBy: Text)
     var
+        FldRef: FieldRef;
         KRef: KeyRef;
         SortField: Text;
         Descending: Boolean;
@@ -274,6 +278,16 @@ codeunit 50103 "Noviz AI Field Helper"
                 exit;
             end;
         end;
+        // No key starts with the field ("Document Date" on Sales Header): Business
+        // Central still sorts by any normal field. Called before the filters are set,
+        // so SetView replaces nothing.
+        FldRef := RecRef.Field(FieldNo);
+        if FldRef.Class <> FieldClass::Normal then
+            exit;
+        if Descending then
+            RecRef.SetView(StrSubstNo(SortViewTok, FldRef.Name(), DescendingTok))
+        else
+            RecRef.SetView(StrSubstNo(SortViewTok, FldRef.Name(), AscendingTok));
     end;
 
     [TryFunction]
