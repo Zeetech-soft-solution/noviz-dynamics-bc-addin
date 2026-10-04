@@ -16,6 +16,7 @@ codeunit 50102 "Noviz AI Write Runner"
         Helper: Codeunit "Noviz AI Field Helper";
         Executor: Codeunit "Noviz AI Call Executor";
         DocumentLines: Codeunit "Noviz AI Document Lines";
+        ResultRecordId: RecordId;
         Spec: JsonObject;
         Result: JsonObject;
         NoInsertPermissionErr: Label 'You do not have permission to create %1.', Comment = '%1 = table caption';
@@ -39,6 +40,12 @@ codeunit 50102 "Noviz AI Write Runner"
     procedure GetResult(): JsonObject
     begin
         exit(Result);
+    end;
+
+    /// <summary>The record that was created or updated.</summary>
+    procedure GetRecordId(): RecordId
+    begin
+        exit(ResultRecordId);
     end;
 
     local procedure CreateRecord()
@@ -95,6 +102,7 @@ codeunit 50102 "Noviz AI Write Runner"
 
         Result := Helper.RecordToJson(RecRef, ResultFields(RecRef, Values, FieldNames));
         DocumentLines.AddLinesToJson(RecRef, Result);
+        ResultRecordId := RecRef.RecordId();
     end;
 
     local procedure UpdateRecord()
@@ -123,6 +131,7 @@ codeunit 50102 "Noviz AI Write Runner"
         RecRef.Modify(true);
 
         Result := Helper.RecordToJson(RecRef, ResultFields(RecRef, Values, FieldNames));
+        ResultRecordId := RecRef.RecordId();
     end;
 
     local procedure SetFixedValues(var RecRef: RecordRef)

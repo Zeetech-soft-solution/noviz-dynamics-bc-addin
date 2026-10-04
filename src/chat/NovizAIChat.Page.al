@@ -38,6 +38,19 @@ page 50101 "Noviz AI Chat"
                 trigger NewConversation()
                 begin
                     PreviousTurnId := '';
+                    Clear(Documents);
+                end;
+
+                trigger DownloadDocument(DocumentKey: Integer)
+                begin
+                    if Documents.ContainsKey(DocumentKey) then
+                        DocumentActions.DownloadPdf(Documents.Get(DocumentKey));
+                end;
+
+                trigger OpenDocument(DocumentKey: Integer)
+                begin
+                    if Documents.ContainsKey(DocumentKey) then
+                        DocumentActions.Open(Documents.Get(DocumentKey));
                 end;
             }
         }
@@ -67,9 +80,10 @@ page 50101 "Noviz AI Chat"
     begin
         if Prompt.Trim() = '' then
             exit;
-        if RelayClient.Ask(Prompt, PreviousTurnId, ReplyText, ReplyHtml, ErrorText) then
-            CurrPage.Chat.AddAgentMessage(ReplyText, ReplyHtml)
-        else
+        if RelayClient.Ask(Prompt, PreviousTurnId, ReplyText, ReplyHtml, ErrorText) then begin
+            CurrPage.Chat.AddAgentMessage(ReplyText, ReplyHtml);
+            AddDocumentActions(RelayClient, ReplyHtml);
+        end else
             CurrPage.Chat.AddErrorMessage(ErrorText);
         CurrPage.Chat.SetBusy(false);
     end;
@@ -81,14 +95,33 @@ page 50101 "Noviz AI Chat"
         ReplyHtml: Text;
         ErrorText: Text;
     begin
-        if RelayClient.NextPage(Query, PreviousTurnId, ReplyText, ReplyHtml, ErrorText) then
-            CurrPage.Chat.AddAgentMessage(ReplyText, ReplyHtml)
-        else
+        if RelayClient.NextPage(Query, PreviousTurnId, ReplyText, ReplyHtml, ErrorText) then begin
+            CurrPage.Chat.AddAgentMessage(ReplyText, ReplyHtml);
+            AddDocumentActions(RelayClient, ReplyHtml);
+        end else
             CurrPage.Chat.AddErrorMessage(ErrorText);
         CurrPage.Chat.SetBusy(false);
     end;
 
+    /// <summary>A single-record answer (the relay's card) gets Download PDF and Open buttons for that record.</summary>
+    local procedure AddDocumentActions(var RelayClient: Codeunit "Noviz AI Relay Client"; ReplyHtml: Text)
     var
+        RecId: RecordId;
+    begin
+        if not ReplyHtml.Contains(CardClassTok) then
+            exit;
+        if not RelayClient.GetLastDocument(RecId) then
+            exit;
+        LastDocumentKey += 1;
+        Documents.Add(LastDocumentKey, RecId);
+        CurrPage.Chat.AddDocumentActions(LastDocumentKey, DocumentActions.CanDownloadPdf(RecId));
+    end;
+
+    var
+        DocumentActions: Codeunit "Noviz AI Document Actions";
+        Documents: Dictionary of [Integer, RecordId];
+        LastDocumentKey: Integer;
+        CardClassTok: Label 'erp-agent-card', Locked = true;
         PreviousTurnId: Text;
         WelcomeTxt: Label 'Hi! Ask me anything about your Business Central data: sales quotes, sales orders, customers, items or overdue balances.';
 }

@@ -47,6 +47,7 @@ codeunit 50100 "Noviz AI Relay Client"
     begin
         if not CheckSetup(ErrorText) then
             exit(false);
+        Executor.ClearLastDocument();
 
         Body.Add('prompt', Prompt);
         Body.Add('frappe_user', CurrentUserEmail());
@@ -78,6 +79,7 @@ codeunit 50100 "Noviz AI Relay Client"
             ErrorText := BadReplyErr;
             exit(false);
         end;
+        Executor.ClearLastDocument();
         Body.Add('tool', Executor.GetText(Query, 'tool'));
         if Query.Get('args', ArgsTok) then
             Body.Add('args', ArgsTok)
@@ -88,6 +90,12 @@ codeunit 50100 "Noviz AI Relay Client"
         if not Post(NextPagePathTok, Body, Response, ErrorText) then
             exit(false);
         exit(RunTurn(Response, PreviousTurnId, ReplyText, ReplyHtml, ErrorText));
+    end;
+
+    /// <summary>The record the last answer was about (see Noviz AI Call Executor).</summary>
+    procedure GetLastDocument(var RecId: RecordId): Boolean
+    begin
+        exit(Executor.GetLastDocument(RecId));
     end;
 
     /// <summary>Answers the relay's data requests until it sends the final reply.</summary>

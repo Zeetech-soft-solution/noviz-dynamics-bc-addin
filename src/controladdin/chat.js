@@ -160,6 +160,10 @@ var NovizChat = (function () {
     if (actionBtn) { e.preventDefault(); return send(actionBtn.getAttribute("data-action"), actionBtn.getAttribute("data-hidden") !== "1"); }
     var printBtn = t.closest(".nz-print-export");
     if (printBtn) { e.preventDefault(); return printOnly(printBtn.closest(".nz-msg")); }
+    var pdfBtn = t.closest("[data-doc-pdf]");
+    if (pdfBtn) { e.preventDefault(); return Microsoft.Dynamics.NAV.InvokeExtensibilityMethod("DownloadDocument", [Number(pdfBtn.getAttribute("data-doc-pdf"))]); }
+    var openBtn = t.closest("[data-doc-open]");
+    if (openBtn) { e.preventDefault(); return Microsoft.Dynamics.NAV.InvokeExtensibilityMethod("OpenDocument", [Number(openBtn.getAttribute("data-doc-open"))]); }
   }
 
   function init(container) {
@@ -218,6 +222,24 @@ var NovizChat = (function () {
       }
       scrollDown();
     },
+    // Download PDF (the record's Business Central document report) and Open in
+    // Business Central, under the last answer.
+    addDocumentActions: function (key, canDownloadPdf) {
+      var msgs = list.querySelectorAll(".nz-agent:not(.nz-pending)");
+      var b = msgs[msgs.length - 1];
+      if (!b) return;
+      if (canDownloadPdf) {
+        var pdf = el("button", "nz-export nz-doc-download", "Download PDF");
+        pdf.type = "button";
+        pdf.setAttribute("data-doc-pdf", String(key));
+        b.appendChild(pdf);
+      }
+      var open = el("button", "nz-export", "Open in Business Central");
+      open.type = "button";
+      open.setAttribute("data-doc-open", String(key));
+      b.appendChild(open);
+      scrollDown();
+    },
     addErrorMessage: function (message) {
       setBusy(false);
       addBubble("nz-agent nz-error", escapeHtml(message));
@@ -231,3 +253,4 @@ function ShowWelcome(message) { NovizChat.showWelcome(message); }
 function AddAgentMessage(reply, html) { NovizChat.addAgentMessage(reply, html); }
 function AddErrorMessage(message) { NovizChat.addErrorMessage(message); }
 function SetBusy(busy) { NovizChat.setBusy(busy); }
+function AddDocumentActions(key, canDownloadPdf) { NovizChat.addDocumentActions(key, canDownloadPdf); }

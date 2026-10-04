@@ -16,5 +16,6 @@ permissionset 50100 "Noviz AI - User"
         codeunit "Noviz AI Call Executor" = X,
         codeunit "Noviz AI Write Runner" = X,
         codeunit "Noviz AI Field Helper" = X,
-        codeunit "Noviz AI Document Lines" = X;
+        codeunit "Noviz AI Document Lines" = X,
+        codeunit "Noviz AI Document Actions" = X;
 }

@@ -22,9 +22,15 @@ controladdin "Noviz AI Chat"
     event NextPage(Query: Text);
     /// <summary>The user started a new conversation.</summary>
     event NewConversation();
+    /// <summary>Download PDF under a single-record answer.</summary>
+    event DownloadDocument(DocumentKey: Integer);
+    /// <summary>Open in Business Central under a single-record answer.</summary>
+    event OpenDocument(DocumentKey: Integer);
 
     procedure ShowWelcome(Message: Text);
     procedure AddAgentMessage(Reply: Text; Html: Text);
     procedure AddErrorMessage(Message: Text);
     procedure SetBusy(Busy: Boolean);
+    /// <summary>Adds Download PDF (when the record prints as a document) and Open in Business Central under the last answer.</summary>
+    procedure AddDocumentActions(DocumentKey: Integer; CanDownloadPdf: Boolean);
 }

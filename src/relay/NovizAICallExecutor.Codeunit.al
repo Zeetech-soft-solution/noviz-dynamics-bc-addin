@@ -18,6 +18,8 @@ codeunit 50101 "Noviz AI Call Executor"
     var
         Helper: Codeunit "Noviz AI Field Helper";
         DocumentLines: Codeunit "Noviz AI Document Lines";
+        LastDocument: RecordId;
+        HasLastDocument: Boolean;
         UnsupportedKindErr: Label '"%1" is not available in Business Central.', Comment = '%1 = call kind';
         NotFoundErr: Label '%1 "%2" was not found.', Comment = '%1 = table caption, %2 = record id';
         MaxRowsTok: Label '500', Locked = true;
@@ -46,6 +48,7 @@ codeunit 50101 "Noviz AI Call Executor"
                     WriteRunner.SetSpec(Spec);
                     if WriteRunner.Run() then begin
                         Commit();
+                        RememberDocument(WriteRunner.GetRecordId());
                         exit(WriteRunner.GetResult().AsToken());
                     end;
                 end;
@@ -93,6 +96,29 @@ codeunit 50101 "Noviz AI Call Executor"
         Row := Helper.RecordToJson(RecRef, GetArray(Spec, 'fields'));
         // A quote's or order's lines come with it (the relay's "items").
         DocumentLines.AddLinesToJson(RecRef, Row);
+        RememberDocument(RecRef.RecordId());
+    end;
+
+    /// <summary>
+    /// The record of the last get_doc, create_doc or update_doc in this question:
+    /// what a single-record answer is about, for its Download PDF and Open buttons.
+    /// </summary>
+    procedure GetLastDocument(var RecId: RecordId): Boolean
+    begin
+        RecId := LastDocument;
+        exit(HasLastDocument);
+    end;
+
+    procedure ClearLastDocument()
+    begin
+        Clear(LastDocument);
+        HasLastDocument := false;
+    end;
+
+    local procedure RememberDocument(RecId: RecordId)
+    begin
+        LastDocument := RecId;
+        HasLastDocument := true;
     end;
 
     /// <summary>
