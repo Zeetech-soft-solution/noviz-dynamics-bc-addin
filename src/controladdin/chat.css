@@ -21,7 +21,7 @@ html, body, #controlAddIn { height: 100%; margin: 0; }
 }
 .nz-new:hover { background: #f4f5f6; }
 
-/* Messages, like WhatsApp/ChatGPT: the person's own message on the right, the answer on the left. */
+/* Messages. The question is a plain left-aligned bar, the answer a bordered bubble. */
 .nz-list { flex: 1; overflow-y: auto; padding: 0 2px; }
 .nz-msg {
   padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; max-width: 92%;
@@ -30,10 +30,7 @@ html, body, #controlAddIn { height: 100%; margin: 0; }
 .nz-msg p { margin: 2px 0; }
 .nz-msg p:last-child { margin-bottom: 0; }
 .nz-msg ul { margin: 4px 0; padding-left: 20px; }
-.nz-user {
-  background: #e6f6f0; white-space: pre-wrap;
-  width: fit-content; max-width: 80%; margin-left: auto; border-bottom-right-radius: 4px;
-}
+.nz-user { background: #f4f5f6; font-weight: 600; white-space: pre-wrap; }
 .nz-agent { background: #fff; border: 1px solid #e2e8e4; }
 .nz-error { border-color: #e24c4c; color: #a4262c; background: #fff5f5; }
 
