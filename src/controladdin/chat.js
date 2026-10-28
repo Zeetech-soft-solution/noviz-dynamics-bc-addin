@@ -11,7 +11,8 @@
  * because AL only answers once the whole question is done.
  */
 var NovizChat = (function () {
-  var list, input, sendBtn, newBtn, busy = false, stopThinking = null;
+  var list, input, sendBtn, newBtn, plusBtn, menu, busy = false, stopThinking = null;
+  var MENU_ICONS = { approvals: "⏳", mail: "✉️", notifications: "🔔" };
 
   var THINKING_STAGES = [
     "Thinking…",
@@ -111,6 +112,8 @@ var NovizChat = (function () {
     busy = !!on;
     sendBtn.disabled = busy;
     newBtn.disabled = busy;
+    plusBtn.disabled = busy;
+    if (busy) closeMenu();
     input.disabled = busy;
     if (busy && !stopThinking) {
       stopThinking = startThinking();
@@ -127,6 +130,7 @@ var NovizChat = (function () {
     if (!text || busy) return;
     if (showAsUser !== false) addBubble("nz-user", escapeHtml(text));
     input.value = "";
+    input.style.height = "";
     setBusy(true);
     Microsoft.Dynamics.NAV.InvokeExtensibilityMethod("SendPrompt", [text]);
   }
@@ -150,6 +154,34 @@ var NovizChat = (function () {
     };
     window.addEventListener("afterprint", cleanup);
     window.print();
+  }
+
+  function openMenu() { if (busy) return; menu.hidden = false; plusBtn.setAttribute("aria-expanded", "true"); }
+  function closeMenu() { if (!menu) return; menu.hidden = true; plusBtn.setAttribute("aria-expanded", "false"); }
+
+  // The relay's + menu items: an item this ERP answers sends its prompt; one
+  // it cannot shows its empty answer ("No emails.").
+  function setChatMenu(itemsJson) {
+    var items = [];
+    try { items = JSON.parse(itemsJson || "[]"); } catch (e) { items = []; }
+    menu.innerHTML = "";
+    items.forEach(function (it) {
+      var item = el("button", "nz-menu-item");
+      item.type = "button";
+      item.setAttribute("role", "menuitem");
+      item.appendChild(el("span", "nz-menu-icon", MENU_ICONS[it.id] || "•"));
+      item.appendChild(el("span", "", it.label));
+      item.onclick = function () {
+        closeMenu();
+        if (busy) return;
+        if (it.prompt) return send(it.prompt);
+        addBubble("nz-user", escapeHtml(it.label));
+        addBubble("nz-agent", renderMarkdown(it.empty || ""));
+        scrollDown();
+      };
+      menu.appendChild(item);
+    });
+    plusBtn.hidden = !items.length;
   }
 
   function onListClick(e) {
@@ -187,16 +219,38 @@ var NovizChat = (function () {
     list = el("div", "nz-list");
     list.addEventListener("click", onListClick);
 
+    // The composer: one rounded bar with +, the text box and a round send
+    // button (ChatGPT style, the same in every Noviz AI app). The + menu holds
+    // the relay's items (Approvals, Mail, ...), set by SetChatMenu.
     var composer = el("div", "nz-composer");
     input = el("textarea", "nz-input");
-    input.rows = 2;
+    input.rows = 1;
     input.placeholder = "Ask about your Business Central data…";
     input.addEventListener("keydown", function (e) {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input.value); }
     });
-    sendBtn = el("button", "nz-send", "Send");
+    // One line to start; grows with the text up to the CSS max-height.
+    input.addEventListener("input", function () { input.style.height = "auto"; input.style.height = input.scrollHeight + "px"; });
+    sendBtn = el("button", "nz-send", "↑");
     sendBtn.type = "button";
+    sendBtn.title = "Send";
+    sendBtn.setAttribute("aria-label", "Send");
     sendBtn.onclick = function () { send(input.value); };
+    menu = el("div", "nz-menu");
+    menu.hidden = true;
+    menu.setAttribute("role", "menu");
+    plusBtn = el("button", "nz-plus", "+");
+    plusBtn.type = "button";
+    plusBtn.title = "More";
+    plusBtn.setAttribute("aria-label", "More");
+    plusBtn.setAttribute("aria-haspopup", "menu");
+    plusBtn.setAttribute("aria-expanded", "false");
+    plusBtn.hidden = true;
+    plusBtn.onclick = function () { if (menu.hidden) openMenu(); else closeMenu(); };
+    document.addEventListener("click", function (e) { if (!menu.hidden && !composer.contains(e.target)) closeMenu(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenu(); });
+    composer.appendChild(menu);
+    composer.appendChild(plusBtn);
     composer.appendChild(input);
     composer.appendChild(sendBtn);
 
@@ -244,7 +298,8 @@ var NovizChat = (function () {
       setBusy(false);
       addBubble("nz-agent nz-error", escapeHtml(message));
     },
-    setBusy: setBusy
+    setBusy: setBusy,
+    setChatMenu: setChatMenu
   };
 })();
 
@@ -253,4 +308,5 @@ function ShowWelcome(message) { NovizChat.showWelcome(message); }
 function AddAgentMessage(reply, html) { NovizChat.addAgentMessage(reply, html); }
 function AddErrorMessage(message) { NovizChat.addErrorMessage(message); }
 function SetBusy(busy) { NovizChat.setBusy(busy); }
+function SetChatMenu(itemsJson) { NovizChat.setChatMenu(itemsJson); }
 function AddDocumentActions(key, canDownloadPdf) { NovizChat.addDocumentActions(key, canDownloadPdf); }

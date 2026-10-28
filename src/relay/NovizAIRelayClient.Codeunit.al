@@ -31,6 +31,7 @@ codeunit 50100 "Noviz AI Relay Client"
         TurnPathTok: Label '/v1/agent/turn', Locked = true;
         ContinuePathTok: Label '/v1/agent/turn/continue', Locked = true;
         NextPagePathTok: Label '/v1/agent/turn/next-page', Locked = true;
+        ChatMenuPathTok: Label '/v1/agent/chat-menu', Locked = true;
         HealthPathTok: Label '/health', Locked = true;
         RegisterPathTok: Label '/bc/register', Locked = true;
         MaxRoundTrips: Integer;
@@ -181,6 +182,45 @@ codeunit 50100 "Noviz AI Relay Client"
             exit(false);
         end;
         exit(true);
+    end;
+
+    /// <summary>The chat's + menu items from the relay (Approvals, Mail, ...) as a JSON array; '[]' when the relay cannot say.</summary>
+    procedure GetChatMenu(): Text
+    var
+        Setup: Record "Noviz AI Setup";
+        Client: HttpClient;
+        RequestHeaders: HttpHeaders;
+        Request: HttpRequestMessage;
+        Resp: HttpResponseMessage;
+        ApiKey: SecretText;
+        ResponseText: Text;
+        Response: JsonObject;
+        ItemsTok: JsonToken;
+        ItemsText: Text;
+        ErrorText: Text;
+    begin
+        if not CheckSetup(ErrorText) then
+            exit('[]');
+        Setup.Get();
+        Request.Method('GET');
+        Request.SetRequestUri(BaseUrl(Setup) + ChatMenuPathTok);
+        Setup.GetApiKey(ApiKey);
+        Request.GetHeaders(RequestHeaders);
+        RequestHeaders.Add('Authorization', SecretStrSubstNo('Bearer %1', ApiKey));
+        Client.Timeout(15000);
+        if not Client.Send(Request, Resp) then
+            exit('[]');
+        if not Resp.IsSuccessStatusCode() then
+            exit('[]');
+        Resp.Content().ReadAs(ResponseText);
+        if not Response.ReadFrom(ResponseText) then
+            exit('[]');
+        if not Response.Get('items', ItemsTok) then
+            exit('[]');
+        if not ItemsTok.IsArray() then
+            exit('[]');
+        ItemsTok.WriteTo(ItemsText);
+        exit(ItemsText);
     end;
 
     local procedure Post(Path: Text; Body: JsonObject; var Response: JsonObject; var ErrorText: Text): Boolean

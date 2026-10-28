@@ -31,6 +31,8 @@ controladdin "Noviz AI Chat"
     procedure AddAgentMessage(Reply: Text; Html: Text);
     procedure AddErrorMessage(Message: Text);
     procedure SetBusy(Busy: Boolean);
+    /// <summary>The + menu items from the relay (JSON array of {id, label, prompt} or {id, label, empty}).</summary>
+    procedure SetChatMenu(ItemsJson: Text);
     /// <summary>Adds Download PDF (when the record prints as a document) and Open in Business Central under the last answer.</summary>
     procedure AddDocumentActions(DocumentKey: Integer; CanDownloadPdf: Boolean);
 }

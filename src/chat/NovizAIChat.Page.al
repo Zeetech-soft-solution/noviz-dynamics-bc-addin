@@ -21,8 +21,11 @@ page 50101 "Noviz AI Chat"
                 ApplicationArea = All;
 
                 trigger ControlReady()
+                var
+                    RelayClient: Codeunit "Noviz AI Relay Client";
                 begin
                     CurrPage.Chat.ShowWelcome(WelcomeTxt);
+                    CurrPage.Chat.SetChatMenu(RelayClient.GetChatMenu());
                 end;
 
                 trigger SendPrompt(Prompt: Text)
