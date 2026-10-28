@@ -2,7 +2,7 @@
   "id": "19cb787d-eb88-4003-b535-7c8335d27a1b",
   "name": "Noviz AI Agent",
   "publisher": "Zeetech Soft Solution",
-  "version": "1.1.0.0",
+  "version": "1.0.0.0",
   "brief": "AI agent for Business Central: ask about your data, get tables and answers, and create or update records in plain language.",
   "description": "Noviz AI brings an AI agent into Business Central. Users ask questions in plain language (customers with overdue balances, the latest sales orders, stock on hand) and get real answers from their own Business Central data, shown as tables. With confirmation, the agent can also create and update records. Every request runs inside Business Central as the signed-in user, so Business Central permissions always apply. Requires a Noviz AI relay key from noviz.in.",
   "privacyStatement": "https://noviz.in/privacy.html",
