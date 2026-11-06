@@ -112,8 +112,18 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
     local procedure TryGetActions(Spec: JsonObject; var Answer: JsonObject)
     var
         DocWorkflow: Codeunit "NVZ Noviz AI Doc Workflow";
+        RecRef: RecordRef;
     begin
         Answer := DocWorkflow.GetActions(Spec);
+        // A repeated question can come back from the relay's cache with no read of
+        // the record, only this call for its buttons: then this is the record the
+        // card shows (for its Download PDF and Open buttons). A record read in this
+        // question always wins.
+        if HasLastDocument then
+            exit;
+        Helper.OpenForRead(RecRef, GetText(Spec, 'doctype'));
+        FindByName(RecRef, Spec);
+        RememberDocument(RecRef.RecordId());
     end;
 
     [TryFunction]
