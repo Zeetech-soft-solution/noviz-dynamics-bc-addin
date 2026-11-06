@@ -1,9 +1,9 @@
 # Noviz AI Agent for Business Central
 
 AL extension (AppSource add-in) that brings the Noviz AI agent into Microsoft Dynamics 365 Business Central.
-Customers buy it on Microsoft AppSource (Microsoft bills monthly per user). An administrator chooses
-**Activate** in **Noviz AI Setup**: the extension registers its environment with the Noviz relay and
-stores the relay key itself. See `docs/APPSOURCE.md` for publishing.
+Customers install it from Microsoft AppSource, buy their Noviz AI key on noviz.in, and an administrator
+pastes the key into **Noviz AI Setup** once; from then on it works for every user in that environment.
+See `docs/APPSOURCE.md` for publishing.
 
 ## How it works
 
@@ -15,21 +15,34 @@ stores the relay key itself. See `docs/APPSOURCE.md` for publishing.
    so Business Central permissions always apply. No OAuth or Entra app is needed.
 5. The result goes back (`POST /v1/agent/turn/continue`) until the relay returns the final reply.
 
-## Layout
+## Repository layout (Microsoft AL-Go style)
 
 | Path | Contents |
 |------|----------|
-| `src/setup` | Setup table and page (relay URL, API key in IsolatedStorage, on/off) |
-| `src/relay` | Relay client, call executor, write runner, field helper |
-| `src/chat`, `src/controladdin` | Chat page and its JavaScript/CSS UI |
-| `src/rolecenters` | "Noviz AI" in the home page menu of the standard Role Centers |
-| `src/permissions` | `Noviz AI - User` and `Noviz AI - Admin` permission sets |
-| `src/install` | Install codeunit |
+| `app/` | The extension: `app.json`, `AppSourceCop.json`, `src/`, `logo/`, `.vscode/` (open `noviz-bc.code-workspace`) |
+| `app/src/setup` | Setup table and page (relay URL, API key in IsolatedStorage, on/off) |
+| `app/src/relay` | Relay client, call executor, write runner, field helper, document lines/actions |
+| `app/src/chat`, `app/src/controladdin` | Chat page and its JavaScript/CSS UI |
+| `app/src/rolecenters` | "Noviz AI" in the home page menu of the standard Role Centers |
+| `app/src/permissions` | `NVZ Noviz AI - User` and `NVZ Noviz AI - Admin` permission sets |
+| `app/src/install` | Install codeunit |
+| `scripts/build.ps1` | Builds either package (below) into `build/` |
+| `docs/`, `marketplace/` | AppSource notes, listing screenshots |
+
+## Two packages from one source
+
+| Command | Package | Object IDs | Installed by |
+|---------|---------|-----------|--------------|
+| `./scripts/build.ps1 -Target AppSource` | Marketplace (sign before upload) | 73725075..73725124, affix NVZ | Customer, from AppSource |
+| `./scripts/build.ps1 -Target Private` | Direct upload, own app ID | 50100..50149 | Admin, Extension Management > Upload Extension |
+
+Business Central accepts a direct upload to a Production environment only with per-tenant IDs (50000..99999),
+which is why the private package is renumbered at build time; `app/` always holds the AppSource identity.
 
 ## Develop and test
 
 1. VS Code with the AL Language extension.
-2. Set your sandbox name in `.vscode/launch.json` (`environmentName`).
+2. Open `noviz-bc.code-workspace`; set your sandbox in `app/.vscode/launch.json` (`environmentName`).
 3. `AL: Download Symbols`, then F5 (sign in with the sandbox admin account).
 4. In Business Central: **Extension Management** > Noviz AI Agent > Configure > turn on **Allow HttpClient Requests**.
 5. Open **Noviz AI Setup**, choose **Activate**, then **Open Noviz AI**.

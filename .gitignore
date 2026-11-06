@@ -9,3 +9,4 @@ errorlog.json
 # Signing material never goes in git
 *.pfx
 *.p12
+build/
