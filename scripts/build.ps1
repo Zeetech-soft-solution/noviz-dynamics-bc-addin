@@ -18,16 +18,24 @@
                      with the AppSource package in the same environment.
                      CodeCop + UICop + PerTenantExtensionCop.
 
+  -Version (Private only) sets the package version. Business Central keeps
+  every uploaded package by app ID and version, even after it is removed,
+  so each changed private package must have a higher version than any
+  uploaded before. app.json (the AppSource version) is not changed.
+
   Output: build/<Target>/<publisher>_<name>_<version>.app
 
 .EXAMPLE
   ./scripts/build.ps1 -Target AppSource
-  ./scripts/build.ps1 -Target Private
+  ./scripts/build.ps1 -Target Private -Version 1.0.0.1
 #>
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet('AppSource', 'Private')]
-    [string]$Target
+    [string]$Target,
+
+    [ValidatePattern('^\d+\.\d+\.\d+\.\d+$')]
+    [string]$Version
 )
 
 $ErrorActionPreference = 'Stop'
@@ -59,6 +67,7 @@ if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
 New-Item -ItemType Directory -Force $outDir | Out-Null
 
 if ($Target -eq 'AppSource') {
+    if ($Version) { throw 'For AppSource the version is the one in app/app.json; -Version is for the Private package.' }
     $project = $appDir
     $analyzers = @('CodeCop', 'UICop', 'AppSourceCop')
 }
@@ -71,6 +80,7 @@ else {
     $manifestPath = Join-Path $project 'app.json'
     $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
     $manifest.id = $PrivateAppId
+    if ($Version) { $manifest.version = $Version }
     $manifest.idRanges = @([pscustomobject]@{ from = $PrivateFrom; to = $PrivateFrom + $RangeSize - 1 })
     $manifest | ConvertTo-Json -Depth 10 | Set-Content $manifestPath -Encoding utf8
 
