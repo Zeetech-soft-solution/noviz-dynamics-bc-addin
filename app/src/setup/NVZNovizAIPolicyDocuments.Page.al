@@ -190,7 +190,7 @@ page 73725078 "NVZ Noviz AI Policy Documents"
     var
         // The relay's module keys, in the order of ModuleMenuTxt.
         ModuleKeysTok: Label 'common,selling,buying,accounting,hr,stock,manufacturing,projects,quality,support,assets,crm', Locked = true;
-        ModuleMenuTxt: Label 'Common (every module),Selling,Buying,Accounting,HR,Inventory,Manufacturing,Projects,Quality,Service,Fixed Assets,Relationship Management';
+        ModuleMenuTxt: Label 'Common,Selling,Buying,Accounting,HR,Inventory,Manufacturing,Projects,Quality,Service,Fixed Assets,Relationship Management';
         ChooseModuleTxt: Label 'Which module is this document for?';
         UploadTitleTxt: Label 'Upload Policy Document';
         DocumentFilterTxt: Label 'Word or PDF (*.docx;*.pdf)|*.docx;*.pdf', Locked = true;

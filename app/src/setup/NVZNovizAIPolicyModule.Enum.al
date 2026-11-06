@@ -9,7 +9,7 @@ enum 73725075 "NVZ Noviz AI Policy Module"
 {
     Extensible = false;
 
-    value(0; Common) { Caption = 'Common (applies to every module)'; }
+    value(0; Common) { Caption = 'Common'; }
     value(1; Selling) { Caption = 'Selling'; }
     value(2; Buying) { Caption = 'Buying'; }
     value(3; Accounting) { Caption = 'Accounting'; }
