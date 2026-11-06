@@ -55,6 +55,23 @@ page 73725075 "NVZ Noviz AI Setup"
                     ToolTip = 'Specifies the address of the Noviz AI relay. Keep the default unless Noviz support gives you a different one.';
                 }
             }
+            group(PolicyDocument)
+            {
+                Caption = 'Company Policy Document';
+
+                field("Policy Document"; Rec."Policy Document")
+                {
+                    ApplicationArea = All;
+                    Editable = false;
+                    ToolTip = 'Specifies the policy document the Company Policy below was read from. Use Upload Policy Document to replace it.';
+                }
+                field("Policy Document Uploaded"; Rec."Policy Document Uploaded")
+                {
+                    ApplicationArea = All;
+                    Editable = false;
+                    ToolTip = 'Specifies when the policy document was uploaded.';
+                }
+            }
             part(Policies; "NVZ Noviz AI Policies")
             {
                 ApplicationArea = All;
@@ -88,6 +105,18 @@ page 73725075 "NVZ Noviz AI Setup"
                         Message(ConnectionOkMsg)
                     else
                         Message(ConnectionFailedMsg, ErrorText);
+                end;
+            }
+            action(UploadPolicyDocument)
+            {
+                ApplicationArea = All;
+                Caption = 'Upload Policy Document';
+                Image = Import;
+                ToolTip = 'Reads the company''s policy from a Word (.docx) or PDF document and replaces the Company Policy rows with its rules, for you to review. They apply when you close this page, or with Send Company Policy.';
+
+                trigger OnAction()
+                begin
+                    ReadPolicyDocument();
                 end;
             }
             action(SendPolicy)
@@ -127,6 +156,7 @@ page 73725075 "NVZ Noviz AI Setup"
         area(Promoted)
         {
             actionref(TestConnection_Promoted; TestConnection) { }
+            actionref(UploadPolicyDocument_Promoted; UploadPolicyDocument) { }
             actionref(SendPolicy_Promoted; SendPolicy) { }
             actionref(OpenChat_Promoted; OpenChat) { }
             actionref(GetKey_Promoted; GetKey) { }
@@ -165,6 +195,45 @@ page 73725075 "NVZ Noviz AI Setup"
             Message(KeySavedMsg);
         end else
             Message(KeySavedNotConnectedMsg, ErrorText);
+    end;
+
+    local procedure ReadPolicyDocument()
+    var
+        Policy: Record "NVZ Noviz AI Module Policy";
+        RelayClient: Codeunit "NVZ Noviz AI Relay Client";
+        Document: InStream;
+        FileName: Text;
+        ReadPolicies: JsonArray;
+        ItemTok: JsonToken;
+        ErrorText: Text;
+    begin
+        if not UploadIntoStream(UploadTitleTxt, '', DocumentFilterTxt, FileName, Document) then
+            exit;
+        if not RelayClient.ExtractPolicies(FileName, Document, ReadPolicies, ErrorText) then
+            Error(PolicyNotReadErr, ErrorText);
+        if not Policy.IsEmpty() then
+            if not Confirm(ReplacePolicyQst, false, ReadPolicies.Count(), FileName) then
+                exit;
+        Policy.DeleteAll();
+        foreach ItemTok in ReadPolicies do
+            if Policy.SetModuleFromRelayName(Executor().GetText(ItemTok.AsObject(), 'module')) then begin
+                Policy."Strict Policy" := CopyStr(Executor().GetText(ItemTok.AsObject(), 'strict_policy'), 1, MaxStrLen(Policy."Strict Policy"));
+                Policy."Warning Policy" := CopyStr(Executor().GetText(ItemTok.AsObject(), 'warning_policy'), 1, MaxStrLen(Policy."Warning Policy"));
+                Policy.Insert();
+            end;
+        Rec.Get();
+        Rec."Policy Document" := CopyStr(FileName, 1, MaxStrLen(Rec."Policy Document"));
+        Rec."Policy Document Uploaded" := CurrentDateTime();
+        Rec.Modify();
+        CurrPage.Update(false);
+        Message(PolicyReadMsg, ReadPolicies.Count(), FileName);
+    end;
+
+    local procedure Executor(): Codeunit "NVZ Noviz AI Call Executor"
+    var
+        CallExecutor: Codeunit "NVZ Noviz AI Call Executor";
+    begin
+        exit(CallExecutor);
     end;
 
     local procedure SyncPolicies(ShowError: Boolean): Boolean
@@ -214,5 +283,10 @@ page 73725075 "NVZ Noviz AI Setup"
         KeySavedMsg: Label 'The key is saved and accepted. Noviz AI is on for every user in this environment.';
         KeySavedNotConnectedMsg: Label 'The key is saved, but Noviz AI could not use it yet: %1', Comment = '%1 = error details';
         PolicySentMsg: Label 'Company Policy sent to Noviz AI.';
+        UploadTitleTxt: Label 'Upload Policy Document';
+        DocumentFilterTxt: Label 'Word or PDF (*.docx;*.pdf)|*.docx;*.pdf', Locked = true;
+        PolicyNotReadErr: Label 'The policy could not be read from this document: %1', Comment = '%1 = error details';
+        ReplacePolicyQst: Label 'Replace the current Company Policy with the %1 modules read from %2?', Comment = '%1 = number of modules, %2 = file name';
+        PolicyReadMsg: Label '%1 modules of rules were read from %2. Review them below; they apply when you close this page.', Comment = '%1 = number of modules, %2 = file name';
         PolicyNotSentMsg: Label 'Company Policy could not be sent to Noviz AI: %1', Comment = '%1 = error details';
 }

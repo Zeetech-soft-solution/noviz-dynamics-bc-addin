@@ -29,6 +29,16 @@ table 73725075 "NVZ Noviz AI Setup"
             Caption = 'Enabled';
             DataClassification = CustomerContent;
         }
+        field(4; "Policy Document"; Text[250])
+        {
+            Caption = 'Policy Document';
+            DataClassification = CustomerContent;
+        }
+        field(5; "Policy Document Uploaded"; DateTime)
+        {
+            Caption = 'Policy Document Uploaded';
+            DataClassification = CustomerContent;
+        }
     }
 
     keys

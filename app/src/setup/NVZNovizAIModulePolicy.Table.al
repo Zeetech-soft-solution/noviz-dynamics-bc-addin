@@ -57,6 +57,19 @@ table 73725076 "NVZ Noviz AI Module Policy"
         CrmTok: Label 'CRM', Locked = true;
         UtilitiesTok: Label 'Utilities (calculator, charts, email, notifications)', Locked = true;
 
+    /// <summary>Sets Module from its name in the relay's policy protocol; false when the name is not a known module.</summary>
+    procedure SetModuleFromRelayName(RelayName: Text): Boolean
+    var
+        Ordinal: Integer;
+    begin
+        foreach Ordinal in Enum::"NVZ Noviz AI Policy Module".Ordinals() do begin
+            Module := Enum::"NVZ Noviz AI Policy Module".FromInteger(Ordinal);
+            if RelayModuleName() = RelayName then
+                exit(true);
+        end;
+        exit(false);
+    end;
+
     /// <summary>The module's name in the relay's policy protocol.</summary>
     procedure RelayModuleName(): Text
     begin

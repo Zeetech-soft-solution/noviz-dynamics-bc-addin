@@ -1,6 +1,7 @@
 namespace Zeetech.NovizAI;
 
 using System.Security.AccessControl;
+using System.Utilities;
 
 /// <summary>
 /// Talks to the Noviz AI relay. One question is one "turn":
@@ -31,6 +32,7 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         NextPagePathTok: Label '/v1/agent/turn/next-page', Locked = true;
         ChatMenuPathTok: Label '/v1/agent/chat-menu', Locked = true;
         PoliciesPathTok: Label '/v1/agent/policies', Locked = true;
+        PolicyExtractPathTok: Label '/v1/agent/policies/extract', Locked = true;
         DocumentActionsCapabilityTok: Label 'document_actions', Locked = true;
         MaxRoundTrips: Integer;
 
@@ -225,6 +227,85 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
             exit('[]');
         ItemsTok.WriteTo(ItemsText);
         exit(ItemsText);
+    end;
+
+    /// <summary>
+    /// Sends the company's policy document (Word .docx or PDF) to the relay,
+    /// which reads its rules and returns them as Company Policy rows
+    /// ({module, strict_policy, warning_policy}) for the administrator to
+    /// review. The relay stores nothing; the reviewed rows are sent with SyncPolicies.
+    /// </summary>
+    procedure ExtractPolicies(FileName: Text; Document: InStream; var Policies: JsonArray; var ErrorText: Text): Boolean
+    var
+        Setup: Record "NVZ Noviz AI Setup";
+        TempBlob: Codeunit "Temp Blob";
+        Client: HttpClient;
+        Content: HttpContent;
+        ContentHeaders: HttpHeaders;
+        RequestHeaders: HttpHeaders;
+        Request: HttpRequestMessage;
+        Resp: HttpResponseMessage;
+        ApiKey: SecretText;
+        Body: OutStream;
+        BodyIn: InStream;
+        Boundary: Text;
+        CrLf: Text[2];
+        ResponseText: Text;
+        Response: JsonObject;
+        PoliciesTok: JsonToken;
+    begin
+        if not CheckSetup(ErrorText) then
+            exit(false);
+        Setup.Get();
+        CrLf[1] := 13;
+        CrLf[2] := 10;
+        Boundary := DelChr(Format(CreateGuid()), '=', '{}-');
+
+        // multipart/form-data: the user's id, then the file itself.
+        TempBlob.CreateOutStream(Body);
+        Body.WriteText('--' + Boundary + CrLf);
+        Body.WriteText('Content-Disposition: form-data; name="erp_user"' + CrLf + CrLf);
+        Body.WriteText(CurrentUserEmail() + CrLf);
+        Body.WriteText('--' + Boundary + CrLf);
+        Body.WriteText('Content-Disposition: form-data; name="file"; filename="' + DelChr(FileName, '=', '"') + '"' + CrLf);
+        Body.WriteText('Content-Type: application/octet-stream' + CrLf + CrLf);
+        CopyStream(Body, Document);
+        Body.WriteText(CrLf + '--' + Boundary + '--' + CrLf);
+        TempBlob.CreateInStream(BodyIn);
+
+        Content.WriteFrom(BodyIn);
+        Content.GetHeaders(ContentHeaders);
+        if ContentHeaders.Contains('Content-Type') then
+            ContentHeaders.Remove('Content-Type');
+        ContentHeaders.Add('Content-Type', 'multipart/form-data; boundary=' + Boundary);
+
+        Request.Method('POST');
+        Request.SetRequestUri(BaseUrl(Setup) + PolicyExtractPathTok);
+        Request.Content(Content);
+        Setup.GetApiKey(ApiKey);
+        Request.GetHeaders(RequestHeaders);
+        RequestHeaders.Add('Authorization', SecretStrSubstNo('Bearer %1', ApiKey));
+
+        Client.Timeout(150000);
+        if not Client.Send(Request, Resp) then begin
+            ErrorText := StrSubstNo(CannotReachErr, GetLastErrorText());
+            exit(false);
+        end;
+        Resp.Content().ReadAs(ResponseText);
+        if not Resp.IsSuccessStatusCode() then begin
+            ErrorText := RelayErrorMessage(ResponseText);
+            exit(false);
+        end;
+        if not Response.ReadFrom(ResponseText) then begin
+            ErrorText := BadReplyErr;
+            exit(false);
+        end;
+        if not Response.Get('policies', PoliciesTok) then begin
+            ErrorText := BadReplyErr;
+            exit(false);
+        end;
+        Policies := PoliciesTok.AsArray();
+        exit(true);
     end;
 
     /// <summary>What this add-in can run, so the relay offers only those tools (document actions: Noviz AI Doc Workflow).</summary>
