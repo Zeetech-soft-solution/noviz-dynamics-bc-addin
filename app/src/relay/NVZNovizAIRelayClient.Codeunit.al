@@ -31,6 +31,7 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         NextPagePathTok: Label '/v1/agent/turn/next-page', Locked = true;
         ChatMenuPathTok: Label '/v1/agent/chat-menu', Locked = true;
         PoliciesPathTok: Label '/v1/agent/policies', Locked = true;
+        DocumentActionsCapabilityTok: Label 'document_actions', Locked = true;
         MaxRoundTrips: Integer;
 
     /// <summary>
@@ -50,6 +51,7 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         Body.Add('prompt', Prompt);
         Body.Add('frappe_user', CurrentUserEmail());
         Body.Add('frappe_roles', Roles);
+        Body.Add('capabilities', Capabilities());
         if PreviousTurnId <> '' then
             Body.Add('previous_turn_id', PreviousTurnId);
         if not Post(TurnPathTok, Body, Response, ErrorText) then
@@ -85,6 +87,7 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
             Body.Add('args', EmptyArgs);
         Body.Add('frappe_user', CurrentUserEmail());
         Body.Add('frappe_roles', Roles);
+        Body.Add('capabilities', Capabilities());
         if not Post(NextPagePathTok, Body, Response, ErrorText) then
             exit(false);
         exit(RunTurn(Response, PreviousTurnId, ReplyText, ReplyHtml, ErrorText));
@@ -222,6 +225,15 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
             exit('[]');
         ItemsTok.WriteTo(ItemsText);
         exit(ItemsText);
+    end;
+
+    /// <summary>What this add-in can run, so the relay offers only those tools (document actions: Noviz AI Doc Workflow).</summary>
+    local procedure Capabilities(): JsonArray
+    var
+        Result: JsonArray;
+    begin
+        Result.Add(DocumentActionsCapabilityTok);
+        exit(Result);
     end;
 
     local procedure SendGet(Path: Text; var Response: JsonObject; var StatusCode: Integer; var ErrorText: Text): Boolean

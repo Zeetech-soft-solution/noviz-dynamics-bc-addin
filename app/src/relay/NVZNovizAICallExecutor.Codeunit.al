@@ -7,6 +7,8 @@ namespace Zeetech.NovizAI;
 ///   get_doc    {doctype, name, fields, filters}                    -> one row (with its lines, for a quote or order)
 ///   create_doc {doctype, values, filters}                          -> the created row
 ///   update_doc {doctype, name, values, filters}                    -> the updated row
+///   get_actions {doctype, name, filters}                            -> what this user can do next (Noviz AI Doc Workflow)
+///   run_action  {doctype, name, filters, action}                    -> runs one of them
 /// "doctype" is a Business Central table name, field names are Business
 /// Central field names. Any failure comes back as {"error": "..."} so the
 /// agent can explain it instead of the chat breaking.
@@ -27,6 +29,7 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
     procedure Execute(Spec: JsonObject): JsonToken
     var
         WriteRunner: Codeunit "NVZ Noviz AI Write Runner";
+        DocWorkflow: Codeunit "NVZ Noviz AI Doc Workflow";
         Rows: JsonArray;
         Row: JsonObject;
         Kind: Text;
@@ -40,6 +43,19 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
             'get_doc':
                 if TryGetDoc(Spec, Row) then
                     exit(Row.AsToken());
+            'get_actions':
+                if TryGetActions(Spec, Row) then
+                    exit(Row.AsToken());
+            'run_action':
+                begin
+                    // As a write: its own transaction, so a refused action rolls back.
+                    Commit();
+                    DocWorkflow.SetSpec(Spec);
+                    if DocWorkflow.Run() then begin
+                        Commit();
+                        exit(DocWorkflow.GetResult().AsToken());
+                    end;
+                end;
             'create_doc', 'update_doc':
                 begin
                     // Writes run in their own transaction (Codeunit.Run), so a
@@ -90,6 +106,14 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
         until (Taken >= Limit) or (RecRef.Next() = 0);
         if Taken = 1 then
             RememberDocument(FirstRecord);
+    end;
+
+    [TryFunction]
+    local procedure TryGetActions(Spec: JsonObject; var Answer: JsonObject)
+    var
+        DocWorkflow: Codeunit "NVZ Noviz AI Doc Workflow";
+    begin
+        Answer := DocWorkflow.GetActions(Spec);
     end;
 
     [TryFunction]
