@@ -2,7 +2,7 @@ namespace Zeetech.NovizAI;
 
 /// <summary>
 /// One setup record per environment (all companies share it, as they share
-/// one Noviz AI registration): where the relay is and whether Noviz AI is on.
+/// one Noviz AI key): where the relay is and whether Noviz AI is on.
 /// The relay key is not stored in this table; it lives in isolated storage
 /// (see SetApiKey / GetApiKey), so it never appears in exports or table data.
 /// </summary>

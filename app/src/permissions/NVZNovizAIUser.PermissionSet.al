@@ -17,5 +17,6 @@ permissionset 73725075 "NVZ Noviz AI - User"
         codeunit "NVZ Noviz AI Write Runner" = X,
         codeunit "NVZ Noviz AI Field Helper" = X,
         codeunit "NVZ Noviz AI Document Lines" = X,
-        codeunit "NVZ Noviz AI Document Actions" = X;
+        codeunit "NVZ Noviz AI Document Actions" = X,
+        codeunit "NVZ Noviz AI Setup Register" = X;
 }

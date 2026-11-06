@@ -1,7 +1,5 @@
 namespace Zeetech.NovizAI;
 
-using System.Azure.Identity;
-using System.Environment;
 using System.Security.AccessControl;
 
 /// <summary>
@@ -21,9 +19,9 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
 {
     var
         Executor: Codeunit "NVZ Noviz AI Call Executor";
-        NotSetUpErr: Label 'Noviz AI is not activated yet. An administrator must open Noviz AI Setup and choose Activate.';
-        NoKeyInReplyErr: Label 'The Noviz AI relay accepted the registration but sent no key. Contact Noviz AI support.';
-        NotEnabledErr: Label 'Noviz AI is switched off for this company. Turn it on in Noviz AI Setup.';
+        NotSetUpErr: Label 'Noviz AI is not set up yet. An administrator must open Noviz AI Setup and enter the Noviz AI key from noviz.in.';
+        NotEnabledErr: Label 'Noviz AI is switched off. An administrator can turn it on in Noviz AI Setup.';
+        KeyRejectedErr: Label 'The Noviz AI relay did not accept this key. Check the key in your noviz.in account and enter it again.';
         CannotReachErr: Label 'Could not reach the Noviz AI relay. Check that Allow HttpClient Requests is turned on for Noviz AI Agent in Extension Management. Details: %1', Comment = '%1 = error details';
         RelayErr: Label 'The Noviz AI relay returned an error (%1): %2', Comment = '%1 = HTTP status code, %2 = error message';
         BadReplyErr: Label 'The Noviz AI relay sent a reply that could not be read.';
@@ -32,8 +30,7 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         ContinuePathTok: Label '/v1/agent/turn/continue', Locked = true;
         NextPagePathTok: Label '/v1/agent/turn/next-page', Locked = true;
         ChatMenuPathTok: Label '/v1/agent/chat-menu', Locked = true;
-        HealthPathTok: Label '/health', Locked = true;
-        RegisterPathTok: Label '/bc/register', Locked = true;
+        PoliciesPathTok: Label '/v1/agent/policies', Locked = true;
         MaxRoundTrips: Integer;
 
     /// <summary>
@@ -131,57 +128,61 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         exit(true);
     end;
 
-    /// <summary>
-    /// Registers this Business Central environment with the Noviz AI relay and
-    /// saves the relay key it returns. Customers buy Noviz AI on AppSource, so
-    /// there is no key to type in: this runs once, when an administrator
-    /// activates Noviz AI. An environment that already has a key keeps it.
-    /// </summary>
-    procedure Register(var ErrorText: Text): Boolean
-    var
-        Setup: Record "NVZ Noviz AI Setup";
-        AzureADTenant: Codeunit "Azure AD Tenant";
-        EnvironmentInformation: Codeunit "Environment Information";
-        Body: JsonObject;
-        Response: JsonObject;
-        ApiKey: Text;
+    /// <summary>Whether Noviz AI can be used now (a key is saved and it is switched on); ErrorText says why not.</summary>
+    procedure IsReady(var ErrorText: Text): Boolean
     begin
-        Setup.GetOrCreate();
-        if Setup.HasApiKey() then
-            exit(true);
-        Body.Add('aad_tenant_id', AzureADTenant.GetAadTenantId());
-        Body.Add('environment', EnvironmentInformation.GetEnvironmentName());
-        Body.Add('company_name', CompanyName());
-        Body.Add('admin_email', CurrentUserEmail());
-        if not Send(RegisterPathTok, Body, false, Response, ErrorText) then
-            exit(false);
-        ApiKey := Executor.GetText(Response, 'api_key');
-        if ApiKey = '' then begin
-            ErrorText := NoKeyInReplyErr;
-            exit(false);
-        end;
-        Setup.SetApiKey(ApiKey);
-        exit(true);
+        exit(CheckSetup(ErrorText));
     end;
 
+    /// <summary>
+    /// Checks the saved key with the relay itself (an authenticated read of
+    /// this tenant's company policy), so a wrong or expired key shows here,
+    /// not at the first question.
+    /// </summary>
     procedure TestConnection(var ErrorText: Text): Boolean
     var
-        Setup: Record "NVZ Noviz AI Setup";
-        Client: HttpClient;
-        Resp: HttpResponseMessage;
+        Response: JsonObject;
+        StatusCode: Integer;
     begin
         if not CheckSetup(ErrorText) then
             exit(false);
-        Setup.Get();
-        if not Client.Get(BaseUrl(Setup) + HealthPathTok, Resp) then begin
-            ErrorText := StrSubstNo(CannotReachErr, GetLastErrorText());
+        if SendGet(PoliciesPathTok, Response, StatusCode, ErrorText) then
+            exit(true);
+        if StatusCode in [401, 403] then
+            ErrorText := KeyRejectedErr;
+        exit(false);
+    end;
+
+    /// <summary>
+    /// Sends the full Company Policy to the relay, as the ERPNext app does on
+    /// save. Every module goes, with empty text where there is no row: the
+    /// relay keeps what it was last sent per module, so a deleted row must
+    /// arrive as empty to stop applying.
+    /// </summary>
+    procedure SyncPolicies(var ErrorText: Text): Boolean
+    var
+        Policy: Record "NVZ Noviz AI Module Policy";
+        Body: JsonObject;
+        Policies: JsonArray;
+        Row: JsonObject;
+        Response: JsonObject;
+        Ordinal: Integer;
+    begin
+        if not CheckSetup(ErrorText) then
             exit(false);
+        foreach Ordinal in Enum::"NVZ Noviz AI Policy Module".Ordinals() do begin
+            if not Policy.Get(Enum::"NVZ Noviz AI Policy Module".FromInteger(Ordinal)) then begin
+                Policy.Init();
+                Policy.Module := Enum::"NVZ Noviz AI Policy Module".FromInteger(Ordinal);
+            end;
+            Clear(Row);
+            Row.Add('module', Policy.RelayModuleName());
+            Row.Add('strict_policy', Policy."Strict Policy");
+            Row.Add('warning_policy', Policy."Warning Policy");
+            Policies.Add(Row);
         end;
-        if not Resp.IsSuccessStatusCode() then begin
-            ErrorText := StrSubstNo(RelayErr, Resp.HttpStatusCode(), Resp.ReasonPhrase());
-            exit(false);
-        end;
-        exit(true);
+        Body.Add('policies', Policies);
+        exit(Post(PoliciesPathTok, Body, Response, ErrorText));
     end;
 
     /// <summary>The chat's + menu items from the relay (Approvals, Mail, ...) as a JSON array; '[]' when the relay cannot say.</summary>
@@ -221,6 +222,40 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
             exit('[]');
         ItemsTok.WriteTo(ItemsText);
         exit(ItemsText);
+    end;
+
+    local procedure SendGet(Path: Text; var Response: JsonObject; var StatusCode: Integer; var ErrorText: Text): Boolean
+    var
+        Setup: Record "NVZ Noviz AI Setup";
+        Client: HttpClient;
+        RequestHeaders: HttpHeaders;
+        Request: HttpRequestMessage;
+        Resp: HttpResponseMessage;
+        ApiKey: SecretText;
+        ResponseText: Text;
+    begin
+        Setup.Get();
+        Request.Method('GET');
+        Request.SetRequestUri(BaseUrl(Setup) + Path);
+        Setup.GetApiKey(ApiKey);
+        Request.GetHeaders(RequestHeaders);
+        RequestHeaders.Add('Authorization', SecretStrSubstNo('Bearer %1', ApiKey));
+        Client.Timeout(15000);
+        if not Client.Send(Request, Resp) then begin
+            ErrorText := StrSubstNo(CannotReachErr, GetLastErrorText());
+            exit(false);
+        end;
+        StatusCode := Resp.HttpStatusCode();
+        Resp.Content().ReadAs(ResponseText);
+        if not Resp.IsSuccessStatusCode() then begin
+            ErrorText := StrSubstNo(RelayErr, StatusCode, RelayErrorMessage(ResponseText));
+            exit(false);
+        end;
+        if not Response.ReadFrom(ResponseText) then begin
+            ErrorText := BadReplyErr;
+            exit(false);
+        end;
+        exit(true);
     end;
 
     local procedure Post(Path: Text; Body: JsonObject; var Response: JsonObject; var ErrorText: Text): Boolean

@@ -23,8 +23,14 @@ page 73725076 "NVZ Noviz AI Chat"
                 trigger ControlReady()
                 var
                     RelayClient: Codeunit "NVZ Noviz AI Relay Client";
+                    NotReadyText: Text;
                 begin
                     CurrPage.Chat.ShowWelcome(WelcomeTxt);
+                    // Not set up yet: say so before anyone types (as the ERPNext app's chat does).
+                    if not RelayClient.IsReady(NotReadyText) then begin
+                        CurrPage.Chat.AddErrorMessage(NotReadyText);
+                        exit;
+                    end;
                     CurrPage.Chat.SetChatMenu(RelayClient.GetChatMenu());
                 end;
 
@@ -69,7 +75,7 @@ page 73725076 "NVZ Noviz AI Chat"
                 Caption = 'Setup';
                 Image = Setup;
                 RunObject = page "NVZ Noviz AI Setup";
-                ToolTip = 'Opens Noviz AI Setup (relay key, switch on or off).';
+                ToolTip = 'Opens Noviz AI Setup (Noviz AI key, on or off, Company Policy).';
             }
         }
     }

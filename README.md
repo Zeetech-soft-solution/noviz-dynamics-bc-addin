@@ -44,8 +44,11 @@ which is why the private package is renumbered at build time; `app/` always hold
 1. VS Code with the AL Language extension.
 2. Open `noviz-bc.code-workspace`; set your sandbox in `app/.vscode/launch.json` (`environmentName`).
 3. `AL: Download Symbols`, then F5 (sign in with the sandbox admin account).
-4. In Business Central: **Extension Management** > Noviz AI Agent > Configure > turn on **Allow HttpClient Requests**.
-5. Open **Noviz AI Setup**, choose **Activate**, then **Open Noviz AI**.
+4. In Business Central: **Extension Management** > choose the Noviz AI Agent name > turn on **Allow HttpClient Requests**.
+5. **Set up** on the extension (or search "Noviz AI Setup"): paste the Noviz AI key from noviz.in. It is checked with the
+   relay and Noviz AI switches on for every user (the `NVZ Noviz AI - User` set is part of D365 BASIC via a
+   permission set extension). Optional: Company Policy rows (sent to the relay on close or with Send Company Policy).
+6. **Open Noviz AI**.
 
 ## Before AppSource submission (pending)
 
