@@ -15,7 +15,7 @@ using System.Utilities;
 ///                            the document's own Print action uses), saved as PDF
 ///   Open in Business Central the record's own card (Page Management)
 /// </summary>
-codeunit 50106 "Noviz AI Document Actions"
+codeunit 73725081 "NVZ Noviz AI Document Actions"
 {
     Access = Internal;
 

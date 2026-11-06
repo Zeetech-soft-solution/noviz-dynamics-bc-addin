@@ -11,13 +11,13 @@ namespace Zeetech.NovizAI;
 /// Central field names. Any failure comes back as {"error": "..."} so the
 /// agent can explain it instead of the chat breaking.
 /// </summary>
-codeunit 50101 "Noviz AI Call Executor"
+codeunit 73725076 "NVZ Noviz AI Call Executor"
 {
     Access = Internal;
 
     var
-        Helper: Codeunit "Noviz AI Field Helper";
-        DocumentLines: Codeunit "Noviz AI Document Lines";
+        Helper: Codeunit "NVZ Noviz AI Field Helper";
+        DocumentLines: Codeunit "NVZ Noviz AI Document Lines";
         LastDocument: RecordId;
         HasLastDocument: Boolean;
         UnsupportedKindErr: Label '"%1" is not available in Business Central.', Comment = '%1 = call kind';
@@ -26,7 +26,7 @@ codeunit 50101 "Noviz AI Call Executor"
 
     procedure Execute(Spec: JsonObject): JsonToken
     var
-        WriteRunner: Codeunit "Noviz AI Write Runner";
+        WriteRunner: Codeunit "NVZ Noviz AI Write Runner";
         Rows: JsonArray;
         Row: JsonObject;
         Kind: Text;

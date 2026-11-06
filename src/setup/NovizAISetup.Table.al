@@ -6,7 +6,7 @@ namespace Zeetech.NovizAI;
 /// The relay key is not stored in this table; it lives in isolated storage
 /// (see SetApiKey / GetApiKey), so it never appears in exports or table data.
 /// </summary>
-table 50100 "Noviz AI Setup"
+table 73725075 "NVZ Noviz AI Setup"
 {
     Caption = 'Noviz AI Setup';
     DataClassification = CustomerContent;

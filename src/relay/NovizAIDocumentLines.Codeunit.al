@@ -12,12 +12,12 @@ namespace Zeetech.NovizAI;
 /// fields are set with Validate in the order a user enters them, so prices,
 /// units of measure and locations follow Business Central's own rules.
 /// </summary>
-codeunit 50105 "Noviz AI Document Lines"
+codeunit 73725080 "NVZ Noviz AI Document Lines"
 {
     Access = Internal;
 
     var
-        Helper: Codeunit "Noviz AI Field Helper";
+        Helper: Codeunit "NVZ Noviz AI Field Helper";
         SalesHeaderTok: Label 'Sales Header', Locked = true;
         PurchaseHeaderTok: Label 'Purchase Header', Locked = true;
         SalesLineTok: Label 'Sales Line', Locked = true;

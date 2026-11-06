@@ -2,18 +2,18 @@ namespace Zeetech.NovizAI;
 
 using Microsoft.Sales.RoleCenters;
 
-pageextension 50101 "Noviz AI Order Processor" extends "Order Processor Role Center"
+pageextension 73725076 "NVZ Noviz AI Order Processor" extends "Order Processor Role Center"
 {
     actions
     {
         addlast(Embedding)
         {
-            action(NovizAI)
+            action(NVZNovizAI)
             {
                 ApplicationArea = All;
                 Caption = 'Noviz AI';
                 Image = Sparkle;
-                RunObject = page "Noviz AI Chat";
+                RunObject = page "NVZ Noviz AI Chat";
                 ToolTip = 'Opens Noviz AI: ask about your Business Central data in plain language.';
             }
         }

@@ -9,8 +9,8 @@ environment with the relay (`POST /bc/register`) and stores the returned key.
 
 | What | How | Where it goes |
 |------|-----|---------------|
-| Affix | Email d365val@microsoft.com: partner ID, publisher name "Zeetech Soft Solution" (Partner ID 7169498, publisher ID noviz-ai), 3 to 5 three-letter suggestions (e.g. NVZ) | `AppSourceCop.json` `mandatoryAffixes`; turn AppSourceCop back on in `.vscode/settings.json` |
-| Object ID range | Request the AppSource range (70,000,000+) through Partner Center | `app.json` `idRanges` and every object ID (now 50100..50104, placeholders) |
+| Affix | DONE: NVZ (reserved by Microsoft 2026-10-28) | `AppSourceCop.json` `mandatoryAffixes: ["NVZ"]`; every object name starts with "NVZ " |
+| Object ID range | DONE: 73725075..73725124 (assigned by Microsoft) | `app.json` `idRanges`; objects use 73725075 upward per object type |
 | Code-signing certificate | Buy an Authenticode (OV) certificate (Sectigo, DigiCert, ...) | Sign the `.app` with `signtool` before upload; the .pfx never goes in git |
 
 ## 2. Offer in Partner Center

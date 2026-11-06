@@ -8,14 +8,14 @@ namespace Zeetech.NovizAI;
 /// inserted / modified with its triggers, exactly like a user doing it. A
 /// quote's or order's lines are inserted after the header (Noviz AI Document Lines).
 /// </summary>
-codeunit 50102 "Noviz AI Write Runner"
+codeunit 73725077 "NVZ Noviz AI Write Runner"
 {
     Access = Internal;
 
     var
-        Helper: Codeunit "Noviz AI Field Helper";
-        Executor: Codeunit "Noviz AI Call Executor";
-        DocumentLines: Codeunit "Noviz AI Document Lines";
+        Helper: Codeunit "NVZ Noviz AI Field Helper";
+        Executor: Codeunit "NVZ Noviz AI Call Executor";
+        DocumentLines: Codeunit "NVZ Noviz AI Document Lines";
         ResultRecordId: RecordId;
         Spec: JsonObject;
         Result: JsonObject;

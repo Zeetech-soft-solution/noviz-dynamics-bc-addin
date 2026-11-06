@@ -1,5 +1,5 @@
 {
   "al.enableCodeAnalysis": true,
-  "al.codeAnalyzers": ["${CodeCop}", "${UICop}"],
+  "al.codeAnalyzers": ["${CodeCop}", "${UICop}", "${AppSourceCop}"],
   "al.packageCachePath": ".alpackages"
 }

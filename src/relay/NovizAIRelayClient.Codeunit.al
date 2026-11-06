@@ -17,10 +17,10 @@ using System.Security.AccessControl;
 /// happens here, as the signed-in user. (The field names frappe_user /
 /// frappe_roles are the relay's shared protocol names.)
 /// </summary>
-codeunit 50100 "Noviz AI Relay Client"
+codeunit 73725075 "NVZ Noviz AI Relay Client"
 {
     var
-        Executor: Codeunit "Noviz AI Call Executor";
+        Executor: Codeunit "NVZ Noviz AI Call Executor";
         NotSetUpErr: Label 'Noviz AI is not activated yet. An administrator must open Noviz AI Setup and choose Activate.';
         NoKeyInReplyErr: Label 'The Noviz AI relay accepted the registration but sent no key. Contact Noviz AI support.';
         NotEnabledErr: Label 'Noviz AI is switched off for this company. Turn it on in Noviz AI Setup.';
@@ -139,7 +139,7 @@ codeunit 50100 "Noviz AI Relay Client"
     /// </summary>
     procedure Register(var ErrorText: Text): Boolean
     var
-        Setup: Record "Noviz AI Setup";
+        Setup: Record "NVZ Noviz AI Setup";
         AzureADTenant: Codeunit "Azure AD Tenant";
         EnvironmentInformation: Codeunit "Environment Information";
         Body: JsonObject;
@@ -166,7 +166,7 @@ codeunit 50100 "Noviz AI Relay Client"
 
     procedure TestConnection(var ErrorText: Text): Boolean
     var
-        Setup: Record "Noviz AI Setup";
+        Setup: Record "NVZ Noviz AI Setup";
         Client: HttpClient;
         Resp: HttpResponseMessage;
     begin
@@ -187,7 +187,7 @@ codeunit 50100 "Noviz AI Relay Client"
     /// <summary>The chat's + menu items from the relay (Approvals, Mail, ...) as a JSON array; '[]' when the relay cannot say.</summary>
     procedure GetChatMenu(): Text
     var
-        Setup: Record "Noviz AI Setup";
+        Setup: Record "NVZ Noviz AI Setup";
         Client: HttpClient;
         RequestHeaders: HttpHeaders;
         Request: HttpRequestMessage;
@@ -230,7 +230,7 @@ codeunit 50100 "Noviz AI Relay Client"
 
     local procedure Send(Path: Text; Body: JsonObject; WithKey: Boolean; var Response: JsonObject; var ErrorText: Text): Boolean
     var
-        Setup: Record "Noviz AI Setup";
+        Setup: Record "NVZ Noviz AI Setup";
         Client: HttpClient;
         Content: HttpContent;
         ContentHeaders: HttpHeaders;
@@ -278,7 +278,7 @@ codeunit 50100 "Noviz AI Relay Client"
 
     local procedure CheckSetup(var ErrorText: Text): Boolean
     var
-        Setup: Record "Noviz AI Setup";
+        Setup: Record "NVZ Noviz AI Setup";
     begin
         if not Setup.Get() then begin
             ErrorText := NotSetUpErr;
@@ -295,7 +295,7 @@ codeunit 50100 "Noviz AI Relay Client"
         exit(true);
     end;
 
-    local procedure BaseUrl(Setup: Record "Noviz AI Setup"): Text
+    local procedure BaseUrl(Setup: Record "NVZ Noviz AI Setup"): Text
     begin
         if Setup."Relay Base URL" = '' then
             exit(Setup.DefaultRelayUrl());

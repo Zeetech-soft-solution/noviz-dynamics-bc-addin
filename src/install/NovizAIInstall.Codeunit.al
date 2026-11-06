@@ -1,12 +1,12 @@
 namespace Zeetech.NovizAI;
 
-codeunit 50104 "Noviz AI Install"
+codeunit 73725079 "NVZ Noviz AI Install"
 {
     Subtype = Install;
 
     trigger OnInstallAppPerCompany()
     var
-        Setup: Record "Noviz AI Setup";
+        Setup: Record "NVZ Noviz AI Setup";
     begin
         Setup.GetOrCreate();
     end;

@@ -9,7 +9,7 @@ using System.Reflection;
 /// turns records into JSON. Every read and write goes through RecordRef as
 /// the signed-in user, so Business Central's own permissions always apply.
 /// </summary>
-codeunit 50103 "Noviz AI Field Helper"
+codeunit 73725078 "NVZ Noviz AI Field Helper"
 {
     Access = Internal;
 
@@ -41,7 +41,7 @@ codeunit 50103 "Noviz AI Field Helper"
                 Error(UnknownTableErr, TableName);
             TableNo := AllObj."Object ID";
         end;
-        if (TableNo >= 2000000000) or (TableNo = Database::"Noviz AI Setup") then
+        if (TableNo >= 2000000000) or (TableNo = Database::"NVZ Noviz AI Setup") then
             Error(BlockedTableErr, TableName);
         exit(TableNo);
     end;

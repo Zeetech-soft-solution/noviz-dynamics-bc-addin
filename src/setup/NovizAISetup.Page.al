@@ -1,10 +1,10 @@
 namespace Zeetech.NovizAI;
 
-page 50100 "Noviz AI Setup"
+page 73725075 "NVZ Noviz AI Setup"
 {
     Caption = 'Noviz AI Setup';
     PageType = Card;
-    SourceTable = "Noviz AI Setup";
+    SourceTable = "NVZ Noviz AI Setup";
     ApplicationArea = All;
     UsageCategory = Administration;
     InsertAllowed = false;
@@ -72,7 +72,7 @@ page 50100 "Noviz AI Setup"
 
                 trigger OnAction()
                 var
-                    RelayClient: Codeunit "Noviz AI Relay Client";
+                    RelayClient: Codeunit "NVZ Noviz AI Relay Client";
                     ErrorText: Text;
                 begin
                     if not RelayClient.Register(ErrorText) then
@@ -94,7 +94,7 @@ page 50100 "Noviz AI Setup"
 
                 trigger OnAction()
                 var
-                    RelayClient: Codeunit "Noviz AI Relay Client";
+                    RelayClient: Codeunit "NVZ Noviz AI Relay Client";
                     ErrorText: Text;
                 begin
                     if RelayClient.TestConnection(ErrorText) then
@@ -108,7 +108,7 @@ page 50100 "Noviz AI Setup"
                 ApplicationArea = All;
                 Caption = 'Open Noviz AI';
                 Image = Comment;
-                RunObject = page "Noviz AI Chat";
+                RunObject = page "NVZ Noviz AI Chat";
                 ToolTip = 'Opens the Noviz AI chat.';
             }
         }

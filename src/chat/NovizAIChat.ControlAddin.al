@@ -1,7 +1,7 @@
 namespace Zeetech.NovizAI;
 
 /// <summary>The chat UI shown inside the Noviz AI page (plain JavaScript, no external libraries).</summary>
-controladdin "Noviz AI Chat"
+controladdin "NVZ Noviz AI Chat"
 {
     Scripts = 'src/controladdin/chat.js';
     StyleSheets = 'src/controladdin/chat.css';

@@ -2,18 +2,18 @@ namespace Zeetech.NovizAI;
 
 using Microsoft.Manufacturing.RoleCenters;
 
-pageextension 50108 "Noviz AI Prod Planner" extends "Production Planner Role Center"
+pageextension 73725083 "NVZ Noviz AI Prod Planner" extends "Production Planner Role Center"
 {
     actions
     {
         addlast(Embedding)
         {
-            action(NovizAI)
+            action(NVZNovizAI)
             {
                 ApplicationArea = All;
                 Caption = 'Noviz AI';
                 Image = Sparkle;
-                RunObject = page "Noviz AI Chat";
+                RunObject = page "NVZ Noviz AI Chat";
                 ToolTip = 'Opens Noviz AI: ask about your Business Central data in plain language.';
             }
         }

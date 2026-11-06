@@ -36,8 +36,7 @@ stores the relay key itself. See `docs/APPSOURCE.md` for publishing.
 
 ## Before AppSource submission (pending)
 
-- Object ID range from Microsoft (replace the `50100..50149` placeholder in `app.json` and all objects).
-- Affix registration, then set it in `AppSourceCop.json` and turn AppSourceCop back on in `.vscode/settings.json`.
+- Done: object ID range 73725075..73725124 and affix NVZ (AppSourceCop clean).
 - Code-signing certificate to sign the `.app`.
 - `applicationInsightsConnectionString` (telemetry), translations, screenshots.
 - Relay side: the Business Central connector (`/bc-api`) on `@noviz/core`.

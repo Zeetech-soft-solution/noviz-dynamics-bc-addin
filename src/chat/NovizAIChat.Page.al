@@ -1,6 +1,6 @@
 namespace Zeetech.NovizAI;
 
-page 50101 "Noviz AI Chat"
+page 73725076 "NVZ Noviz AI Chat"
 {
     Caption = 'Noviz AI';
     PageType = Card;
@@ -16,13 +16,13 @@ page 50101 "Noviz AI Chat"
     {
         area(Content)
         {
-            usercontrol(Chat; "Noviz AI Chat")
+            usercontrol(Chat; "NVZ Noviz AI Chat")
             {
                 ApplicationArea = All;
 
                 trigger ControlReady()
                 var
-                    RelayClient: Codeunit "Noviz AI Relay Client";
+                    RelayClient: Codeunit "NVZ Noviz AI Relay Client";
                 begin
                     CurrPage.Chat.ShowWelcome(WelcomeTxt);
                     CurrPage.Chat.SetChatMenu(RelayClient.GetChatMenu());
@@ -68,7 +68,7 @@ page 50101 "Noviz AI Chat"
                 ApplicationArea = All;
                 Caption = 'Setup';
                 Image = Setup;
-                RunObject = page "Noviz AI Setup";
+                RunObject = page "NVZ Noviz AI Setup";
                 ToolTip = 'Opens Noviz AI Setup (relay key, switch on or off).';
             }
         }
@@ -76,7 +76,7 @@ page 50101 "Noviz AI Chat"
 
     local procedure HandlePrompt(Prompt: Text)
     var
-        RelayClient: Codeunit "Noviz AI Relay Client";
+        RelayClient: Codeunit "NVZ Noviz AI Relay Client";
         ReplyText: Text;
         ReplyHtml: Text;
         ErrorText: Text;
@@ -93,7 +93,7 @@ page 50101 "Noviz AI Chat"
 
     local procedure HandleNextPage(Query: Text)
     var
-        RelayClient: Codeunit "Noviz AI Relay Client";
+        RelayClient: Codeunit "NVZ Noviz AI Relay Client";
         ReplyText: Text;
         ReplyHtml: Text;
         ErrorText: Text;
@@ -107,7 +107,7 @@ page 50101 "Noviz AI Chat"
     end;
 
     /// <summary>A single-record answer (the relay's card) gets Download PDF and Open buttons for that record.</summary>
-    local procedure AddDocumentActions(var RelayClient: Codeunit "Noviz AI Relay Client"; ReplyHtml: Text)
+    local procedure AddDocumentActions(var RelayClient: Codeunit "NVZ Noviz AI Relay Client"; ReplyHtml: Text)
     var
         RecId: RecordId;
     begin
@@ -121,7 +121,7 @@ page 50101 "Noviz AI Chat"
     end;
 
     var
-        DocumentActions: Codeunit "Noviz AI Document Actions";
+        DocumentActions: Codeunit "NVZ Noviz AI Document Actions";
         Documents: Dictionary of [Integer, RecordId];
         LastDocumentKey: Integer;
         CardClassTok: Label 'erp-agent-card', Locked = true;

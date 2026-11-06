@@ -1,5 +1,5 @@
 {
-  "mandatoryAffixes": [],
+  "mandatoryAffixes": ["NVZ"],
   "supportedCountries": [],
   "targetVersion": "1.0.0.0"
 }
