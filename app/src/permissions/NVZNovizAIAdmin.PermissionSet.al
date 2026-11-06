@@ -12,5 +12,7 @@ permissionset 73725076 "NVZ Noviz AI - Admin"
         table "NVZ Noviz AI Module Policy" = X,
         page "NVZ Noviz AI Setup" = X,
         page "NVZ Noviz AI Policies" = X,
+        page "NVZ Noviz AI Policy Documents" = X,
+        table "NVZ Noviz AI Policy Doc Buffer" = X,
         codeunit "NVZ Noviz AI Install" = X;
 }

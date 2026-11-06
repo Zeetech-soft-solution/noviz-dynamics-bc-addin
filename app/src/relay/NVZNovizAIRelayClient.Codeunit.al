@@ -33,6 +33,7 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         ChatMenuPathTok: Label '/v1/agent/chat-menu', Locked = true;
         PoliciesPathTok: Label '/v1/agent/policies', Locked = true;
         PolicyExtractPathTok: Label '/v1/agent/policies/extract', Locked = true;
+        KnowledgeDocumentsPathTok: Label '/v1/agent/knowledge/documents', Locked = true;
         DocumentActionsCapabilityTok: Label 'document_actions', Locked = true;
         MaxRoundTrips: Integer;
 
@@ -237,6 +238,86 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
     /// </summary>
     procedure ExtractPolicies(FileName: Text; Document: InStream; var Policies: JsonArray; var ErrorText: Text): Boolean
     var
+        Fields: Dictionary of [Text, Text];
+        Response: JsonObject;
+        PoliciesTok: JsonToken;
+    begin
+        if not SendFile(PolicyExtractPathTok, Fields, FileName, Document, Response, ErrorText) then
+            exit(false);
+        if not Response.Get('policies', PoliciesTok) then begin
+            ErrorText := BadReplyErr;
+            exit(false);
+        end;
+        Policies := PoliciesTok.AsArray();
+        exit(true);
+    end;
+
+    /// <summary>The company's policy documents on the relay: [{id, filename, module, passages, updated_at}].</summary>
+    procedure ListPolicyDocuments(var Documents: JsonArray; var ErrorText: Text): Boolean
+    var
+        Response: JsonObject;
+        StatusCode: Integer;
+        DocumentsTok: JsonToken;
+    begin
+        if not CheckSetup(ErrorText) then
+            exit(false);
+        if not SendGet(KnowledgeDocumentsPathTok, Response, StatusCode, ErrorText) then
+            exit(false);
+        if not Response.Get('documents', DocumentsTok) then begin
+            ErrorText := BadReplyErr;
+            exit(false);
+        end;
+        Documents := DocumentsTok.AsArray();
+        exit(true);
+    end;
+
+    /// <summary>
+    /// Uploads a policy document (Word .docx or PDF) for one module, or for
+    /// every module with ModuleKey 'common'. The relay splits and vectorises
+    /// it; the agent searches it when a task needs it. The same file name in
+    /// the same module replaces the earlier version.
+    /// </summary>
+    procedure UploadPolicyDocument(ModuleKey: Text; FileName: Text; Document: InStream; var Result: JsonObject; var ErrorText: Text): Boolean
+    var
+        Fields: Dictionary of [Text, Text];
+    begin
+        Fields.Add('module', ModuleKey);
+        exit(SendFile(KnowledgeDocumentsPathTok, Fields, FileName, Document, Result, ErrorText));
+    end;
+
+    procedure RemovePolicyDocument(DocumentId: Text; var ErrorText: Text): Boolean
+    var
+        Setup: Record "NVZ Noviz AI Setup";
+        Client: HttpClient;
+        RequestHeaders: HttpHeaders;
+        Request: HttpRequestMessage;
+        Resp: HttpResponseMessage;
+        ApiKey: SecretText;
+        ResponseText: Text;
+    begin
+        if not CheckSetup(ErrorText) then
+            exit(false);
+        Setup.Get();
+        Request.Method('DELETE');
+        Request.SetRequestUri(BaseUrl(Setup) + KnowledgeDocumentsPathTok + '/' + DocumentId);
+        Setup.GetApiKey(ApiKey);
+        Request.GetHeaders(RequestHeaders);
+        RequestHeaders.Add('Authorization', SecretStrSubstNo('Bearer %1', ApiKey));
+        Client.Timeout(30000);
+        if not Client.Send(Request, Resp) then begin
+            ErrorText := StrSubstNo(CannotReachErr, GetLastErrorText());
+            exit(false);
+        end;
+        if Resp.IsSuccessStatusCode() then
+            exit(true);
+        Resp.Content().ReadAs(ResponseText);
+        ErrorText := RelayErrorMessage(ResponseText);
+        exit(false);
+    end;
+
+    /// <summary>POSTs multipart/form-data: the user's id, the given fields, then the file. Response is the relay's JSON reply.</summary>
+    local procedure SendFile(Path: Text; Fields: Dictionary of [Text, Text]; FileName: Text; Document: InStream; var Response: JsonObject; var ErrorText: Text): Boolean
+    var
         Setup: Record "NVZ Noviz AI Setup";
         TempBlob: Codeunit "Temp Blob";
         Client: HttpClient;
@@ -250,9 +331,8 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         BodyIn: InStream;
         Boundary: Text;
         CrLf: Text[2];
+        FieldName: Text;
         ResponseText: Text;
-        Response: JsonObject;
-        PoliciesTok: JsonToken;
     begin
         if not CheckSetup(ErrorText) then
             exit(false);
@@ -261,11 +341,15 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         CrLf[2] := 10;
         Boundary := DelChr(Format(CreateGuid()), '=', '{}-');
 
-        // multipart/form-data: the user's id, then the file itself.
         TempBlob.CreateOutStream(Body);
         Body.WriteText('--' + Boundary + CrLf);
         Body.WriteText('Content-Disposition: form-data; name="erp_user"' + CrLf + CrLf);
         Body.WriteText(CurrentUserEmail() + CrLf);
+        foreach FieldName in Fields.Keys() do begin
+            Body.WriteText('--' + Boundary + CrLf);
+            Body.WriteText('Content-Disposition: form-data; name="' + FieldName + '"' + CrLf + CrLf);
+            Body.WriteText(Fields.Get(FieldName) + CrLf);
+        end;
         Body.WriteText('--' + Boundary + CrLf);
         Body.WriteText('Content-Disposition: form-data; name="file"; filename="' + DelChr(FileName, '=', '"') + '"' + CrLf);
         Body.WriteText('Content-Type: application/octet-stream' + CrLf + CrLf);
@@ -280,13 +364,13 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         ContentHeaders.Add('Content-Type', 'multipart/form-data; boundary=' + Boundary);
 
         Request.Method('POST');
-        Request.SetRequestUri(BaseUrl(Setup) + PolicyExtractPathTok);
+        Request.SetRequestUri(BaseUrl(Setup) + Path);
         Request.Content(Content);
         Setup.GetApiKey(ApiKey);
         Request.GetHeaders(RequestHeaders);
         RequestHeaders.Add('Authorization', SecretStrSubstNo('Bearer %1', ApiKey));
 
-        Client.Timeout(150000);
+        Client.Timeout(300000);
         if not Client.Send(Request, Resp) then begin
             ErrorText := StrSubstNo(CannotReachErr, GetLastErrorText());
             exit(false);
@@ -300,11 +384,6 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
             ErrorText := BadReplyErr;
             exit(false);
         end;
-        if not Response.Get('policies', PoliciesTok) then begin
-            ErrorText := BadReplyErr;
-            exit(false);
-        end;
-        Policies := PoliciesTok.AsArray();
         exit(true);
     end;
 

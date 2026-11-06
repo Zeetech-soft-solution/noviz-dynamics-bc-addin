@@ -119,6 +119,14 @@ page 73725075 "NVZ Noviz AI Setup"
                     ReadPolicyDocument();
                 end;
             }
+            action(PolicyDocuments)
+            {
+                ApplicationArea = All;
+                Caption = 'Policy Documents';
+                Image = Documents;
+                RunObject = page "NVZ Noviz AI Policy Documents";
+                ToolTip = 'Opens the company''s policy documents (Word or PDF) per module and Common, several per module. Noviz AI searches them when a task needs the company''s policy or procedure.';
+            }
             action(SendPolicy)
             {
                 ApplicationArea = All;
@@ -156,6 +164,7 @@ page 73725075 "NVZ Noviz AI Setup"
         area(Promoted)
         {
             actionref(TestConnection_Promoted; TestConnection) { }
+            actionref(PolicyDocuments_Promoted; PolicyDocuments) { }
             actionref(UploadPolicyDocument_Promoted; UploadPolicyDocument) { }
             actionref(SendPolicy_Promoted; SendPolicy) { }
             actionref(OpenChat_Promoted; OpenChat) { }
