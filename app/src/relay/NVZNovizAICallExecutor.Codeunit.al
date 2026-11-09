@@ -30,6 +30,7 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
     var
         WriteRunner: Codeunit "NVZ Noviz AI Write Runner";
         DocWorkflow: Codeunit "NVZ Noviz AI Doc Workflow";
+        ReportRunner: Codeunit "NVZ Noviz AI Report Runner";
         Rows: JsonArray;
         Row: JsonObject;
         Kind: Text;
@@ -46,6 +47,14 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
             'get_actions':
                 if TryGetActions(Spec, Row) then
                     exit(Row.AsToken());
+            'run_report':
+                begin
+                    // A report runs in its own transaction, as a write does.
+                    Commit();
+                    ReportRunner.SetSpec(Spec);
+                    if ReportRunner.Run() then
+                        exit(ReportRunner.GetResult().AsToken());
+                end;
             'run_action':
                 begin
                     // As a write: its own transaction, so a refused action rolls back.

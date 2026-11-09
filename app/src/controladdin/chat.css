@@ -95,8 +95,14 @@ button.erp-agent-next-step:not(.erp-agent-row-id-link):hover { background: #e9ec
 .nz-export:hover { background: #f4f5f6; }
 .nz-doc-download { background: #1e7a5c; border-color: #1e7a5c; color: #fff; font-weight: 600; }
 .nz-doc-download:hover { background: #17634a; }
-/* Links the add-in cannot open (another ERP's download address) are not shown. */
-.nz-msg a[download] { display: none; }
+/* A report's Download as PDF: the add-in runs it in Business Central. */
+.nz-msg a[href^="nvz-report:"] {
+  background: #1e7a5c; border: 1px solid #1e7a5c; border-radius: 6px; color: #fff; cursor: pointer;
+  font-size: 12px; font-weight: 600; padding: 5px 10px; text-decoration: none;
+}
+.nz-msg a[href^="nvz-report:"]:hover { background: #17634a; }
+/* Any other download link is not one the add-in can open. */
+.nz-msg a[download]:not([href^="nvz-report:"]) { display: none; }
 
 /* Composer: one rounded bar, + menu, round send (ChatGPT style, the same as
    the other Noviz AI apps' shared noviz-chat.css). */

@@ -192,6 +192,8 @@ var NovizChat = (function () {
     if (actionBtn) { e.preventDefault(); return send(actionBtn.getAttribute("data-action"), actionBtn.getAttribute("data-hidden") !== "1"); }
     var printBtn = t.closest(".nz-print-export");
     if (printBtn) { e.preventDefault(); return printOnly(printBtn.closest(".nz-msg")); }
+    var reportLink = t.closest('a[href^="nvz-report:"]');
+    if (reportLink) { e.preventDefault(); return Microsoft.Dynamics.NAV.InvokeExtensibilityMethod("DownloadReport", [decodeURIComponent(reportLink.getAttribute("href").slice("nvz-report:".length))]); }
     var pdfBtn = t.closest("[data-doc-pdf]");
     if (pdfBtn) { e.preventDefault(); return Microsoft.Dynamics.NAV.InvokeExtensibilityMethod("DownloadDocument", [Number(pdfBtn.getAttribute("data-doc-pdf"))]); }
     var openBtn = t.closest("[data-doc-open]");

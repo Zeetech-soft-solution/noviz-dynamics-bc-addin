@@ -24,6 +24,8 @@ controladdin "NVZ Noviz AI Chat"
     event NewConversation();
     /// <summary>Download PDF under a single-record answer.</summary>
     event DownloadDocument(DocumentKey: Integer);
+    /// <summary>Download as PDF under a report: the report's spec from the relay, as JSON.</summary>
+    event DownloadReport(ReportSpec: Text);
     /// <summary>Open in Business Central under a single-record answer.</summary>
     event OpenDocument(DocumentKey: Integer);
 

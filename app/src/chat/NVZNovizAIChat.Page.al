@@ -50,6 +50,13 @@ page 73725076 "NVZ Noviz AI Chat"
                     Clear(Documents);
                 end;
 
+                trigger DownloadReport(ReportSpec: Text)
+                var
+                    ReportRunner: Codeunit "NVZ Noviz AI Report Runner";
+                begin
+                    ReportRunner.DownloadPdf(ReportSpec);
+                end;
+
                 trigger DownloadDocument(DocumentKey: Integer)
                 begin
                     if Documents.ContainsKey(DocumentKey) then
