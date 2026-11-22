@@ -77,6 +77,11 @@ page 73725075 "NVZ Noviz AI Setup"
                 ApplicationArea = All;
                 Caption = 'Company Policy';
             }
+            part(Users; "NVZ Noviz AI Users")
+            {
+                ApplicationArea = All;
+                Caption = 'Noviz AI Users';
+            }
             group(Help)
             {
                 Caption = 'Before you start';
@@ -140,6 +145,19 @@ page 73725075 "NVZ Noviz AI Setup"
                         Message(PolicySentMsg);
                 end;
             }
+            action(SendUsers)
+            {
+                ApplicationArea = All;
+                Caption = 'Send Noviz AI Users';
+                Image = Users;
+                ToolTip = 'Sends the Noviz AI Users list to Noviz AI now. Only the users on the list can then use Noviz AI, up to the users in your subscription. This also happens when you close this page after a change.';
+
+                trigger OnAction()
+                begin
+                    if SyncUsers(true) then
+                        Message(UsersSentMsg);
+                end;
+            }
             action(OpenChat)
             {
                 ApplicationArea = All;
@@ -167,6 +185,7 @@ page 73725075 "NVZ Noviz AI Setup"
             actionref(PolicyDocuments_Promoted; PolicyDocuments) { }
             actionref(UploadPolicyDocument_Promoted; UploadPolicyDocument) { }
             actionref(SendPolicy_Promoted; SendPolicy) { }
+            actionref(SendUsers_Promoted; SendUsers) { }
             actionref(OpenChat_Promoted; OpenChat) { }
             actionref(GetKey_Promoted; GetKey) { }
         }
@@ -177,12 +196,17 @@ page 73725075 "NVZ Noviz AI Setup"
         Rec.GetOrCreate();
         UpdateKeyStatus();
         PolicyFingerprintAtOpen := PolicyFingerprint();
+        UsersFingerprintAtOpen := UsersFingerprint();
     end;
 
     trigger OnQueryClosePage(CloseAction: Action): Boolean
     begin
         if PolicyFingerprint() <> PolicyFingerprintAtOpen then
             SyncPolicies(false);
+        // A list the relay refuses (more users than the subscription allows)
+        // is shown: the page stays open so the administrator can fix it.
+        if UsersFingerprint() <> UsersFingerprintAtOpen then
+            exit(SyncUsers(true));
         exit(true);
     end;
 
@@ -259,6 +283,33 @@ page 73725075 "NVZ Noviz AI Setup"
         exit(false);
     end;
 
+    local procedure SyncUsers(ShowError: Boolean): Boolean
+    var
+        RelayClient: Codeunit "NVZ Noviz AI Relay Client";
+        ErrorText: Text;
+    begin
+        if RelayClient.SyncUsers(ErrorText) then begin
+            UsersFingerprintAtOpen := UsersFingerprint();
+            exit(true);
+        end;
+        if ShowError then
+            Message(UsersNotSentMsg, ErrorText);
+        exit(false);
+    end;
+
+    /// <summary>All Noviz AI Users rows as one text, to tell whether they changed while the page was open.</summary>
+    local procedure UsersFingerprint(): Text
+    var
+        NovizUser: Record "NVZ Noviz AI User";
+        Fingerprint: TextBuilder;
+    begin
+        if NovizUser.FindSet() then
+            repeat
+                Fingerprint.Append(Format(NovizUser."User Security ID") + '|');
+            until NovizUser.Next() = 0;
+        exit(Fingerprint.ToText());
+    end;
+
     /// <summary>All Company Policy rows as one text, to tell whether they changed while the page was open.</summary>
     local procedure PolicyFingerprint(): Text
     var
@@ -284,6 +335,7 @@ page 73725075 "NVZ Noviz AI Setup"
         ApiKeyInput: Text;
         KeyStatusText: Text;
         PolicyFingerprintAtOpen: Text;
+        UsersFingerprintAtOpen: Text;
         KeySavedTxt: Label 'Saved';
         KeyMissingTxt: Label 'Not set';
         GetKeyUrlTok: Label 'https://noviz.in/product-business-central.html', Locked = true;
@@ -297,5 +349,7 @@ page 73725075 "NVZ Noviz AI Setup"
         PolicyNotReadErr: Label 'The policy could not be read from this document: %1', Comment = '%1 = error details';
         ReplacePolicyQst: Label 'Replace the current Company Policy with the %1 modules read from %2?', Comment = '%1 = number of modules, %2 = file name';
         PolicyReadMsg: Label '%1 modules of rules were read from %2. Review them below; they apply when you close this page.', Comment = '%1 = number of modules, %2 = file name';
+        UsersSentMsg: Label 'Noviz AI Users sent to Noviz AI. Only these users can use Noviz AI.';
+        UsersNotSentMsg: Label 'The Noviz AI Users could not be sent to Noviz AI: %1', Comment = '%1 = error details';
         PolicyNotSentMsg: Label 'Company Policy could not be sent to Noviz AI: %1', Comment = '%1 = error details';
 }

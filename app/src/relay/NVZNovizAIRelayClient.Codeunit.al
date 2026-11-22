@@ -32,6 +32,7 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         NextPagePathTok: Label '/v1/agent/turn/next-page', Locked = true;
         ChatMenuPathTok: Label '/v1/agent/chat-menu', Locked = true;
         PoliciesPathTok: Label '/v1/agent/policies', Locked = true;
+        UsersPathTok: Label '/v1/agent/users', Locked = true;
         PolicyExtractPathTok: Label '/v1/agent/policies/extract', Locked = true;
         KnowledgeDocumentsPathTok: Label '/v1/agent/knowledge/documents', Locked = true;
         DocumentActionsCapabilityTok: Label 'document_actions', Locked = true;
@@ -189,6 +190,45 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         end;
         Body.Add('policies', Policies);
         exit(Post(PoliciesPathTok, Body, Response, ErrorText));
+    end;
+
+    /// <summary>
+    /// Sends the full Noviz AI Users list to the relay, with the administrator
+    /// who saved it. From the first send on, the relay refuses a question from
+    /// a user not on the list. A list longer than the subscription allows is
+    /// refused, with the relay's message in ErrorText.
+    /// </summary>
+    procedure SyncUsers(var ErrorText: Text): Boolean
+    var
+        NovizUser: Record "NVZ Noviz AI User";
+        Body: JsonObject;
+        Users: JsonArray;
+        Response: JsonObject;
+    begin
+        if not CheckSetup(ErrorText) then
+            exit(false);
+        if NovizUser.FindSet() then
+            repeat
+                Users.Add(RelayUserOf(NovizUser."User Security ID"));
+            until NovizUser.Next() = 0;
+        Body.Add('users', Users);
+        Body.Add('admin_user', CurrentUserEmail());
+        exit(Post(UsersPathTok, Body, Response, ErrorText));
+    end;
+
+    /// <summary>The id the relay knows a Business Central user by (erp_user): the authentication email, else the contact email, else the user name.</summary>
+    procedure RelayUserOf(UserSecId: Guid): Text
+    var
+        User: Record User;
+    begin
+        if User.Get(UserSecId) then begin
+            if User."Authentication Email" <> '' then
+                exit(User."Authentication Email");
+            if User."Contact Email" <> '' then
+                exit(User."Contact Email");
+            exit(User."User Name");
+        end;
+        exit(UserId());
     end;
 
     /// <summary>The chat's + menu items from the relay (Approvals, Mail, ...) as a JSON array; '[]' when the relay cannot say.</summary>
@@ -523,15 +563,7 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
     end;
 
     local procedure CurrentUserEmail(): Text
-    var
-        User: Record User;
     begin
-        if User.Get(UserSecurityId()) then begin
-            if User."Authentication Email" <> '' then
-                exit(User."Authentication Email");
-            if User."Contact Email" <> '' then
-                exit(User."Contact Email");
-        end;
-        exit(UserId());
+        exit(RelayUserOf(UserSecurityId()));
     end;
 }
