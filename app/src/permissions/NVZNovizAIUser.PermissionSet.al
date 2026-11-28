@@ -20,5 +20,6 @@ permissionset 73725075 "NVZ Noviz AI - User"
         codeunit "NVZ Noviz AI Document Actions" = X,
         codeunit "NVZ Noviz AI Doc Workflow" = X,
         codeunit "NVZ Noviz AI Report Runner" = X,
-        codeunit "NVZ Noviz AI Setup Register" = X;
+        codeunit "NVZ Noviz AI Setup Register" = X,
+        codeunit "NVZ Noviz AI Support" = X;
 }

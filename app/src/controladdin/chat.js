@@ -217,6 +217,11 @@ var NovizChat = (function () {
       Microsoft.Dynamics.NAV.InvokeExtensibilityMethod("NewConversation", []);
     };
     header.appendChild(newBtn);
+    // Support: a ticket for Noviz support (support.js), in place of the chat.
+    var supportBtn = el("button", "nz-new", "Support");
+    supportBtn.type = "button";
+    header.appendChild(supportBtn);
+    var support = createSupportView(NovizSupportBridge.api);
 
     list = el("div", "nz-list");
     list.addEventListener("click", onListClick);
@@ -256,7 +261,18 @@ var NovizChat = (function () {
     composer.appendChild(input);
     composer.appendChild(sendBtn);
 
+    supportBtn.onclick = function () {
+      var toSupport = support.element.hidden;
+      support.element.hidden = !toSupport;
+      list.hidden = toSupport;
+      composer.hidden = toSupport;
+      newBtn.hidden = toSupport;
+      supportBtn.textContent = toSupport ? "Chat" : "Support";
+      if (toSupport) support.open();
+    };
+
     root.appendChild(header);
+    root.appendChild(support.element);
     root.appendChild(list);
     root.appendChild(composer);
     container.appendChild(root);

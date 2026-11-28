@@ -68,6 +68,56 @@ page 73725076 "NVZ Noviz AI Chat"
                     if Documents.ContainsKey(DocumentKey) then
                         DocumentActions.Open(Documents.Get(DocumentKey));
                 end;
+
+                trigger SupportList(RequestId: Integer)
+                var
+                    Answer: Text;
+                    ErrorText: Text;
+                begin
+                    SupportAnswer(RequestId, Support.ListTickets(Answer, ErrorText), Answer, ErrorText);
+                end;
+
+                trigger SupportRaise(RequestId: Integer; Subject: Text; Description: Text)
+                var
+                    Answer: Text;
+                    ErrorText: Text;
+                begin
+                    SupportAnswer(RequestId, Support.RaiseTicket(Subject, Description, Answer, ErrorText), Answer, ErrorText);
+                end;
+
+                trigger SupportGet(RequestId: Integer; TicketId: Text)
+                var
+                    Answer: Text;
+                    ErrorText: Text;
+                begin
+                    SupportAnswer(RequestId, Support.GetTicket(TicketId, Answer, ErrorText), Answer, ErrorText);
+                end;
+
+                trigger SupportAddPicture(RequestId: Integer; TicketId: Text; PictureBase64: Text; ContentType: Text)
+                var
+                    Answer: Text;
+                    ErrorText: Text;
+                begin
+                    SupportAnswer(RequestId, Support.AddPicture(TicketId, PictureBase64, ContentType, Answer, ErrorText), Answer, ErrorText);
+                end;
+
+                trigger SupportPicture(RequestId: Integer; TicketId: Text; AttachmentId: Text)
+                var
+                    Picture: JsonObject;
+                    PictureBase64: Text;
+                    ContentType: Text;
+                    ErrorText: Text;
+                    Answer: Text;
+                begin
+                    if not Support.GetPicture(TicketId, AttachmentId, PictureBase64, ContentType, ErrorText) then begin
+                        SupportAnswer(RequestId, false, '', ErrorText);
+                        exit;
+                    end;
+                    Picture.Add('base64', PictureBase64);
+                    Picture.Add('type', ContentType);
+                    Picture.WriteTo(Answer);
+                    SupportAnswer(RequestId, true, Answer, '');
+                end;
             }
         }
     }
@@ -133,7 +183,16 @@ page 73725076 "NVZ Noviz AI Chat"
         CurrPage.Chat.AddDocumentActions(LastDocumentKey, DocumentActions.CanDownloadPdf(RecId));
     end;
 
+    local procedure SupportAnswer(RequestId: Integer; Ok: Boolean; Answer: Text; ErrorText: Text)
+    begin
+        if Ok then
+            CurrPage.Chat.SupportResult(RequestId, true, Answer)
+        else
+            CurrPage.Chat.SupportResult(RequestId, false, ErrorText);
+    end;
+
     var
+        Support: Codeunit "NVZ Noviz AI Support";
         DocumentActions: Codeunit "NVZ Noviz AI Document Actions";
         Documents: Dictionary of [Integer, RecordId];
         LastDocumentKey: Integer;
