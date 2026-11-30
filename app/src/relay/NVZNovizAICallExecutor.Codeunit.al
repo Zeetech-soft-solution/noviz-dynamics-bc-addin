@@ -9,6 +9,8 @@ namespace Zeetech.NovizAI;
 ///   update_doc {doctype, name, values, filters}                    -> the updated row
 ///   get_actions {doctype, name, filters}                            -> what this user can do next (Noviz AI Doc Workflow)
 ///   run_action  {doctype, name, filters, action}                    -> runs one of them
+///   get_activity / get_attachment {doctype, name, file}             -> a record's notes, activity and files (Noviz AI Doc Activity)
+///   add_comment {doctype, name, values: {text}}                      -> a Note on the record
 /// "doctype" is a Business Central table name, field names are Business
 /// Central field names. Any failure comes back as {"error": "..."} so the
 /// agent can explain it instead of the chat breaking.
@@ -31,6 +33,7 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
         WriteRunner: Codeunit "NVZ Noviz AI Write Runner";
         DocWorkflow: Codeunit "NVZ Noviz AI Doc Workflow";
         ReportRunner: Codeunit "NVZ Noviz AI Report Runner";
+        DocActivity: Codeunit "NVZ Noviz AI Doc Activity";
         Rows: JsonArray;
         Row: JsonObject;
         Kind: Text;
@@ -47,6 +50,22 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
             'get_actions':
                 if TryGetActions(Spec, Row) then
                     exit(Row.AsToken());
+            'get_activity':
+                if TryGetActivity(Spec, Row) then
+                    exit(Row.AsToken());
+            'get_attachment':
+                if TryGetAttachment(Spec, Row) then
+                    exit(Row.AsToken());
+            'add_comment':
+                begin
+                    // As a write: its own transaction, so a refused note rolls back.
+                    Commit();
+                    DocActivity.SetSpec(Spec);
+                    if DocActivity.Run() then begin
+                        Commit();
+                        exit(DocActivity.GetResult().AsToken());
+                    end;
+                end;
             'run_report':
                 begin
                     // A report runs in its own transaction, as a write does.
@@ -133,6 +152,22 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
         Helper.OpenForRead(RecRef, GetText(Spec, 'doctype'));
         FindByName(RecRef, Spec);
         RememberDocument(RecRef.RecordId());
+    end;
+
+    [TryFunction]
+    local procedure TryGetActivity(Spec: JsonObject; var Answer: JsonObject)
+    var
+        DocActivity: Codeunit "NVZ Noviz AI Doc Activity";
+    begin
+        Answer := DocActivity.GetActivity(Spec);
+    end;
+
+    [TryFunction]
+    local procedure TryGetAttachment(Spec: JsonObject; var Answer: JsonObject)
+    var
+        DocActivity: Codeunit "NVZ Noviz AI Doc Activity";
+    begin
+        Answer := DocActivity.GetAttachment(Spec);
     end;
 
     [TryFunction]

@@ -36,6 +36,8 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         PolicyExtractPathTok: Label '/v1/agent/policies/extract', Locked = true;
         KnowledgeDocumentsPathTok: Label '/v1/agent/knowledge/documents', Locked = true;
         DocumentActionsCapabilityTok: Label 'document_actions', Locked = true;
+        DocumentActivityCapabilityTok: Label 'document_activity', Locked = true;
+        DocumentCommentCapabilityTok: Label 'document_comment', Locked = true;
         MaxRoundTrips: Integer;
 
     /// <summary>
@@ -433,6 +435,9 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         Result: JsonArray;
     begin
         Result.Add(DocumentActionsCapabilityTok);
+        // A record's notes, activity and attachments, and a Note added (Noviz AI Doc Activity).
+        Result.Add(DocumentActivityCapabilityTok);
+        Result.Add(DocumentCommentCapabilityTok);
         exit(Result);
     end;
 
