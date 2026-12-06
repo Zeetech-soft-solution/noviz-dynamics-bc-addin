@@ -13,6 +13,8 @@ namespace Zeetech.NovizAI;
 ///   add_comment {doctype, name, values: {text}}                      -> a Note on the record
 ///   aggregate {doctype, filters, group_by, metrics, ...}            -> grouped figures (Noviz AI Aggregate)
 ///   batch {requests: [reads]}                                       -> {results: [each read's result or error]}
+///   form_definition {doctype, name?, filters, values}               -> the record's form (Noviz AI Form Reader)
+///   save_form {doctype, name?, filters, values}                     -> saves it as create_doc / update_doc do
 /// "doctype" is a Business Central table name, field names are Business
 /// Central field names. Any failure comes back as {"error": "..."} so the
 /// agent can explain it instead of the chat breaking.
@@ -37,6 +39,7 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
         DocWorkflow: Codeunit "NVZ Noviz AI Doc Workflow";
         ReportRunner: Codeunit "NVZ Noviz AI Report Runner";
         DocActivity: Codeunit "NVZ Noviz AI Doc Activity";
+        FormReader: Codeunit "NVZ Noviz AI Form Reader";
         Rows: JsonArray;
         Row: JsonObject;
         Kind: Text;
@@ -55,6 +58,17 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
                     exit(Row.AsToken());
             'batch':
                 exit(Batch(Spec).AsToken());
+            'form_definition':
+                begin
+                    // A dry run in its own transaction, always rolled back (Noviz AI Form Reader).
+                    Commit();
+                    FormReader.SetSpec(Spec);
+                    if not FormReader.Run() then
+                        if FormReader.GetDefinition(Row) then
+                            exit(Row.AsToken());
+                end;
+            'save_form':
+                exit(Saved(Execute(AsWrite(Spec))));
             'get_actions':
                 if TryGetActions(Spec, Row) then
                     exit(Row.AsToken());
@@ -137,12 +151,46 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
                     Item := Tok.AsObject()
                 else
                     Clear(Item);
-                if GetText(Item, 'kind') in ['get_list', 'get_doc', 'aggregate', 'get_actions', 'get_activity', 'get_attachment'] then
+                if GetText(Item, 'kind') in ['get_list', 'get_doc', 'aggregate', 'get_actions', 'get_activity', 'get_attachment', 'form_definition'] then
                     Results.Add(Execute(Item))
                 else
                     Results.Add(ErrorToken(ReadsOnlyErr));
             end;
         Answer.Add('results', Results);
+    end;
+
+    /// <summary>A form's save as the write it is: a new record is created, a record that exists is updated.</summary>
+    local procedure AsWrite(Spec: JsonObject) Write: JsonObject
+    var
+        Tok: JsonToken;
+    begin
+        if GetText(Spec, 'name') = '' then
+            Write.Add('kind', 'create_doc')
+        else begin
+            Write.Add('kind', 'update_doc');
+            Write.Add('name', GetText(Spec, 'name'));
+        end;
+        Write.Add('doctype', GetText(Spec, 'doctype'));
+        Write.Add('filters', GetArray(Spec, 'filters'));
+        if Spec.Get('values', Tok) then
+            Write.Add('values', Tok);
+    end;
+
+    /// <summary>A saved form's result names the record by its number ("name", the relay protocol's record id).</summary>
+    local procedure Saved(Result: JsonToken): JsonToken
+    var
+        RecId: RecordId;
+        RecRef: RecordRef;
+        Answer: JsonObject;
+    begin
+        if not Result.IsObject() then
+            exit(Result);
+        Answer := Result.AsObject();
+        if Answer.Contains('error') or Answer.Contains('name') or not GetLastDocument(RecId) then
+            exit(Result);
+        RecRef := RecId.GetRecord();
+        Answer.Add('name', Format(RecRef.Field(Helper.RecordNameFieldNo(RecRef)).Value()));
+        exit(Answer.AsToken());
     end;
 
     local procedure MaxBatch(): Integer

@@ -41,6 +41,7 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         NativeAggregateCapabilityTok: Label 'native_aggregate', Locked = true;
         AllGroupsCapabilityTok: Label 'aggregate_all_groups', Locked = true;
         BatchCapabilityTok: Label 'batch', Locked = true;
+        FormCapabilityTok: Label 'form', Locked = true;
         MaxRoundTrips: Integer;
 
     /// <summary>
@@ -445,6 +446,8 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         Result.Add(NativeAggregateCapabilityTok);
         Result.Add(AllGroupsCapabilityTok);
         Result.Add(BatchCapabilityTok);
+        // A create or update shown as a form from Business Central's own page (Noviz AI Form Reader).
+        Result.Add(FormCapabilityTok);
         exit(Result);
     end;
 

@@ -157,6 +157,12 @@ codeunit 73725080 "NVZ Noviz AI Document Lines"
         exit(LineNo);
     end;
 
+    /// <summary>The lines of a header (its document type and number).</summary>
+    procedure FilterLinesOf(var HeaderRef: RecordRef; var LineRef: RecordRef)
+    begin
+        FilterLines(HeaderRef, LineRef);
+    end;
+
     local procedure FilterLines(var HeaderRef: RecordRef; var LineRef: RecordRef)
     begin
         if LinesTableName(HeaderRef) = '' then
