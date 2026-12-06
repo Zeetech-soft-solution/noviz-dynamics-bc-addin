@@ -38,6 +38,9 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         DocumentActionsCapabilityTok: Label 'document_actions', Locked = true;
         DocumentActivityCapabilityTok: Label 'document_activity', Locked = true;
         DocumentCommentCapabilityTok: Label 'document_comment', Locked = true;
+        NativeAggregateCapabilityTok: Label 'native_aggregate', Locked = true;
+        AllGroupsCapabilityTok: Label 'aggregate_all_groups', Locked = true;
+        BatchCapabilityTok: Label 'batch', Locked = true;
         MaxRoundTrips: Integer;
 
     /// <summary>
@@ -438,6 +441,10 @@ codeunit 73725075 "NVZ Noviz AI Relay Client"
         // A record's notes, activity and attachments, and a Note added (Noviz AI Doc Activity).
         Result.Add(DocumentActivityCapabilityTok);
         Result.Add(DocumentCommentCapabilityTok);
+        // Grouped figures computed by Business Central (Noviz AI Aggregate), every group in one answer, and several reads in one round trip.
+        Result.Add(NativeAggregateCapabilityTok);
+        Result.Add(AllGroupsCapabilityTok);
+        Result.Add(BatchCapabilityTok);
         exit(Result);
     end;
 

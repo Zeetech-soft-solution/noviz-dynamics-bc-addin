@@ -11,6 +11,8 @@ namespace Zeetech.NovizAI;
 ///   run_action  {doctype, name, filters, action}                    -> runs one of them
 ///   get_activity / get_attachment {doctype, name, file}             -> a record's notes, activity and files (Noviz AI Doc Activity)
 ///   add_comment {doctype, name, values: {text}}                      -> a Note on the record
+///   aggregate {doctype, filters, group_by, metrics, ...}            -> grouped figures (Noviz AI Aggregate)
+///   batch {requests: [reads]}                                       -> {results: [each read's result or error]}
 /// "doctype" is a Business Central table name, field names are Business
 /// Central field names. Any failure comes back as {"error": "..."} so the
 /// agent can explain it instead of the chat breaking.
@@ -27,6 +29,7 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
         UnsupportedKindErr: Label '"%1" is not available in Business Central.', Comment = '%1 = call kind';
         NotFoundErr: Label '%1 "%2" was not found.', Comment = '%1 = table caption, %2 = record id';
         MaxRowsTok: Label '500', Locked = true;
+        ReadsOnlyErr: Label 'Only reads can run in a batch.';
 
     procedure Execute(Spec: JsonObject): JsonToken
     var
@@ -47,6 +50,11 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
             'get_doc':
                 if TryGetDoc(Spec, Row) then
                     exit(Row.AsToken());
+            'aggregate':
+                if TryAggregate(Spec, Row) then
+                    exit(Row.AsToken());
+            'batch':
+                exit(Batch(Spec).AsToken());
             'get_actions':
                 if TryGetActions(Spec, Row) then
                     exit(Row.AsToken());
@@ -100,6 +108,46 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
                 exit(ErrorToken(StrSubstNo(UnsupportedKindErr, Kind)));
         end;
         exit(ErrorToken(GetLastErrorText()));
+    end;
+
+    [TryFunction]
+    local procedure TryAggregate(Spec: JsonObject; var Answer: JsonObject)
+    var
+        Aggregate: Codeunit "NVZ Noviz AI Aggregate";
+    begin
+        Answer := Aggregate.Run(Spec);
+    end;
+
+    /// <summary>
+    /// Several reads in one round trip (the relay's batch): each read runs as
+    /// this user and gets its own result or its own error, in order. Never a write.
+    /// </summary>
+    local procedure Batch(Spec: JsonObject) Answer: JsonObject
+    var
+        Results: JsonArray;
+        Item: JsonObject;
+        Tok: JsonToken;
+        Taken: Integer;
+    begin
+        Taken := 0;
+        foreach Tok in GetArray(Spec, 'requests') do
+            if Taken < MaxBatch() then begin
+                Taken += 1;
+                if Tok.IsObject() then
+                    Item := Tok.AsObject()
+                else
+                    Clear(Item);
+                if GetText(Item, 'kind') in ['get_list', 'get_doc', 'aggregate', 'get_actions', 'get_activity', 'get_attachment'] then
+                    Results.Add(Execute(Item))
+                else
+                    Results.Add(ErrorToken(ReadsOnlyErr));
+            end;
+        Answer.Add('results', Results);
+    end;
+
+    local procedure MaxBatch(): Integer
+    begin
+        exit(10);
     end;
 
     [TryFunction]
