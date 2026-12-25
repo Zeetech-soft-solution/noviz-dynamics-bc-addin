@@ -236,15 +236,20 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
     local procedure TryGetActions(Spec: JsonObject; var Answer: JsonObject)
     var
         DocWorkflow: Codeunit "NVZ Noviz AI Doc Workflow";
-        RecRef: RecordRef;
     begin
         Answer := DocWorkflow.GetActions(Spec);
-        // A repeated question can come back from the relay's cache with no read of
-        // the record, only this call for its buttons: then this is the record the
-        // card shows (for its Download PDF and Open buttons). A record read in this
-        // question always wins.
-        if HasLastDocument then
-            exit;
+        RememberShown(Spec);
+    end;
+
+    /// <summary>
+    /// The relay asks for the actions or the activity of the one record its card shows, also when
+    /// that record came from a longer list or from the relay's cache. It names the shown record, so it
+    /// wins over records read earlier in the question (a customer looked up before their quote).
+    /// </summary>
+    local procedure RememberShown(Spec: JsonObject)
+    var
+        RecRef: RecordRef;
+    begin
         Helper.OpenForRead(RecRef, GetText(Spec, 'doctype'));
         FindByName(RecRef, Spec);
         RememberDocument(RecRef.RecordId());
@@ -256,6 +261,7 @@ codeunit 73725076 "NVZ Noviz AI Call Executor"
         DocActivity: Codeunit "NVZ Noviz AI Doc Activity";
     begin
         Answer := DocActivity.GetActivity(Spec);
+        RememberShown(Spec);
     end;
 
     [TryFunction]

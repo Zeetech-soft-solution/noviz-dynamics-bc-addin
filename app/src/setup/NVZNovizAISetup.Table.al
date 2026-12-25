@@ -51,7 +51,7 @@ table 73725075 "NVZ Noviz AI Setup"
 
     var
         ApiKeyStorageKeyTok: Label 'NovizAI-RelayApiKey', Locked = true;
-        DefaultRelayUrlTok: Label 'https://noviz.in/bc-api', Locked = true;
+        DefaultRelayUrlTok: Label 'https://bc.noviz.in', Locked = true;
 
     procedure GetOrCreate()
     begin
