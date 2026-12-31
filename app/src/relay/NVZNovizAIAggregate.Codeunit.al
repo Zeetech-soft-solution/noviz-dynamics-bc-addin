@@ -1,5 +1,8 @@
 namespace Zeetech.NovizAI;
 
+using Microsoft.Finance.GeneralLedger.Setup;
+using System.Reflection;
+
 /// <summary>
 /// Grouped figures computed inside Business Central, as the signed-in user, for
 /// the relay's grouped answers: one round trip instead of every row paged to
@@ -10,13 +13,18 @@ namespace Zeetech.NovizAI;
 /// A metric's own filters win over the shared filters on the same field. A
 /// group's key is the value as a list shows it; an empty value is "(none)".
 /// sum and count are 0 for a group with no records of that metric, the others empty.
+/// A document's amounts are in its own currency: they are taken in local currency, at the document's own
+/// exchange rate, so that documents in different currencies add up. Not when the question is by currency
+/// (grouped or filtered by "Currency Code"): then each currency keeps its own amounts.
 /// </summary>
 codeunit 73725088 "NVZ Noviz AI Aggregate"
 {
     Access = Internal;
 
     var
+        GeneralLedgerSetup: Record "General Ledger Setup";
         Helper: Codeunit "NVZ Noviz AI Field Helper";
+        AmountPrecision: Decimal;
         Sums: Dictionary of [Text, Decimal];
         Counts: Dictionary of [Text, Integer];
         Bests: Dictionary of [Text, Decimal];
@@ -31,6 +39,10 @@ codeunit 73725088 "NVZ Noviz AI Aggregate"
         NoneTok: Label '(none)', Locked = true;
         OverallTok: Label '#overall', Locked = true;
         SepTok: Label '|', Locked = true;
+        CurrencyFactorTok: Label 'Currency Factor', Locked = true;
+        CurrencyCodeTok: Label 'Currency Code', Locked = true;
+        AmountTok: Label 'Amount', Locked = true;
+        LocalTok: Label '(LCY)', Locked = true;
 
     procedure Run(Spec: JsonObject) Result: JsonObject
     var
@@ -141,6 +153,7 @@ codeunit 73725088 "NVZ Noviz AI Aggregate"
         GroupKey: Text;
         GroupFieldNo: Integer;
         ValueFieldNo: Integer;
+        FactorFieldNo: Integer;
     begin
         Op := Executor.GetText(Metric, 'op');
         if not (Op in ['sum', 'avg', 'min', 'max', 'count']) then
@@ -158,23 +171,24 @@ codeunit 73725088 "NVZ Noviz AI Aggregate"
             IsText := ValueRef.Type in [FieldType::Date, FieldType::DateTime];
             if not (ValueRef.Type in [FieldType::Decimal, FieldType::Integer, FieldType::BigInteger]) and not (IsText and (Op in ['min', 'max'])) then
                 Error(NeedsFieldErr, Op);
+            FactorFieldNo := CurrencyFactorFieldNo(RecRef, ValueRef, GroupBy);
         end;
         if not RecRef.FindSet() then
             exit;
         repeat
-            Add(Op, Name + SepTok + OverallTok, RecRef, ValueFieldNo, IsText);
+            Add(Op, Name + SepTok + OverallTok, RecRef, ValueFieldNo, FactorFieldNo, IsText);
             if GroupFieldNo <> 0 then begin
                 GroupKey := KeyOf(RecRef, GroupBy);
                 if not KnownKeys.ContainsKey(GroupKey) then begin
                     KnownKeys.Add(GroupKey, true);
                     GroupKeys.Add(GroupKey);
                 end;
-                Add(Op, Name + SepTok + GroupKey, RecRef, ValueFieldNo, IsText);
+                Add(Op, Name + SepTok + GroupKey, RecRef, ValueFieldNo, FactorFieldNo, IsText);
             end;
         until RecRef.Next() = 0;
     end;
 
-    local procedure Add(Op: Text; Slot: Text; var RecRef: RecordRef; ValueFieldNo: Integer; IsText: Boolean)
+    local procedure Add(Op: Text; Slot: Text; var RecRef: RecordRef; ValueFieldNo: Integer; FactorFieldNo: Integer; IsText: Boolean)
     var
         ValueRef: FieldRef;
         Value: Decimal;
@@ -200,6 +214,8 @@ codeunit 73725088 "NVZ Noviz AI Aggregate"
             exit;
         end;
         Value := NumberOf(ValueRef);
+        if FactorFieldNo <> 0 then
+            Value := InLocalCurrency(Value, RecRef.Field(FactorFieldNo).Value());
         if Op in ['sum', 'avg'] then begin
             if Sums.ContainsKey(Slot) then
                 Value += Sums.Get(Slot);
@@ -211,6 +227,40 @@ codeunit 73725088 "NVZ Noviz AI Aggregate"
         else
             if ((Op = 'max') and (Value > Bests.Get(Slot))) or ((Op = 'min') and (Value < Bests.Get(Slot))) then
                 Bests.Set(Slot, Value);
+    end;
+
+    /// <summary>The field with a document's exchange rate when its amounts are in its own currency; 0 when the figure needs no conversion.</summary>
+    local procedure CurrencyFactorFieldNo(var RecRef: RecordRef; var ValueRef: FieldRef; GroupBy: Text): Integer
+    var
+        Fld: Record Field;
+    begin
+        if (ValueRef.Type <> FieldType::Decimal) or not ValueRef.Name().Contains(AmountTok) or ValueRef.Name().Contains(LocalTok) then
+            exit(0);
+        if GroupBy = CurrencyCodeTok then
+            exit(0);
+        Fld.SetRange(TableNo, RecRef.Number());
+        Fld.SetRange(FieldName, CurrencyCodeTok);
+        if Fld.FindFirst() then
+            if RecRef.Field(Fld."No.").GetFilter() <> '' then
+                exit(0);
+        Fld.SetRange(FieldName, CurrencyFactorTok);
+        if Fld.FindFirst() then
+            exit(Fld."No.");
+        exit(0);
+    end;
+
+    /// <summary>As Business Central posts it: the amount divided by the document's factor, rounded; no factor is local currency.</summary>
+    local procedure InLocalCurrency(Value: Decimal; Factor: Decimal): Decimal
+    begin
+        if Factor = 0 then
+            exit(Value);
+        if AmountPrecision = 0 then begin
+            GeneralLedgerSetup.Get();
+            AmountPrecision := GeneralLedgerSetup."Amount Rounding Precision";
+            if AmountPrecision = 0 then
+                AmountPrecision := 0.01;
+        end;
+        exit(Round(Value / Factor, AmountPrecision));
     end;
 
     /// <summary>A figure as JSON: sum and count are 0 when nothing was read, the others empty.</summary>

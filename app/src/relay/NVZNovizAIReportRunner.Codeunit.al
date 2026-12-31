@@ -18,6 +18,7 @@ codeunit 73725084 "NVZ Noviz AI Report Runner"
         DatasetKeyTok: Label 'dataset', Locked = true;
         DataItemPathTok: Label '//DataItem[@name="%1"]', Locked = true, Comment = '%1 = data item name';
         ColumnPathTok: Label 'Columns/Column[@name="%1"]', Locked = true, Comment = '%1 = column name';
+        XmlHeaderTok: Label '<?xml version="1.0" standalone="yes"?>', Locked = true;
         NoReportErr: Label 'The report "%1" could not be found.', Comment = '%1 = report name sent by the relay';
 
     trigger OnRun()
@@ -151,13 +152,18 @@ codeunit 73725084 "NVZ Noviz AI Report Runner"
         exit(Id);
     end;
 
-    /// <summary>The report's request-page options in Business Central's own parameter format.</summary>
+    /// <summary>
+    /// The report's request-page options in Business Central's own parameter format, as
+    /// RunRequestPage returns it. Without the XML header Business Central reads the text
+    /// as the name of saved report settings.
+    /// </summary>
     local procedure RequestParameters(): Text
     var
         Root: XmlElement;
         Options: XmlElement;
         Filters: JsonObject;
         Tok: JsonToken;
+        WriteOptions: XmlWriteOptions;
         AsOfOption: Text;
         Name: Text;
         Xml: Text;
@@ -176,8 +182,9 @@ codeunit 73725084 "NVZ Noviz AI Report Runner"
         if (AsOfOption <> '') and not Filters.Contains(AsOfOption) then
             Options.Add(OptionElement(AsOfOption, Format(Today(), 0, 9)));
         Root.Add(Options);
-        Root.WriteTo(Xml);
-        exit(Xml);
+        WriteOptions.PreserveWhitespace := true;
+        Root.WriteTo(WriteOptions, Xml);
+        exit(XmlHeaderTok + Xml);
     end;
 
     local procedure OptionElement(Name: Text; Value: Text): XmlElement
